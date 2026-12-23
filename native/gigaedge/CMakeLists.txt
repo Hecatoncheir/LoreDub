@@ -2,6 +2,7 @@
 cmake_minimum_required(VERSION 3.22)
 project(LoreDubEdge LANGUAGES CXX)
 include(FetchContent)
+find_package(Threads REQUIRED)
 if(POLICY CMP0135)
   cmake_policy(SET CMP0135 NEW)
 endif()
@@ -54,13 +55,15 @@ file(CONFIGURE OUTPUT interpreter.cpp CONTENT "#include \"device.h\"
 @source@" @ONLY)
 
 add_executable(loredub_edge main.cpp device.cpp interpreter.cpp ${src} ${parsers}
+  "${root}/lib/threadpool/src/threadpool.cpp"
   "${root}/modules/tts/src/interpreter/registry.cpp"
+  "${root}/modules/model/src/config_parser/common/interpreter.cpp"
   "${root}/modules/model/src/config_parser/yaml/interpreter.cpp")
 target_compile_features(loredub_edge PRIVATE cxx_std_20)
 target_compile_definitions(loredub_edge PRIVATE ORT_API_MANUAL_INIT ONNXRUNTIME_ENABLED YAML_CPP_STATIC_DEFINE)
 target_include_directories(loredub_edge PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}" "${CMAKE_CURRENT_BINARY_DIR}" "${sdk}" "${root}"
   "${root}/contrib" "${json}/include" "${yaml}/include" ${inc})
-target_link_libraries(loredub_edge PRIVATE "${ort}/lib/${ort_link}" ${CMAKE_DL_LIBS})
+target_link_libraries(loredub_edge PRIVATE "${ort}/lib/${ort_link}" Threads::Threads ${CMAKE_DL_LIBS})
 if(MSVC)
   target_compile_options(loredub_edge PRIVATE /utf-8 /bigobj /Zc:__cplusplus /Zc:preprocessor /FIalgorithm /FIcstdint)
   target_compile_definitions(loredub_edge PRIVATE NOMINMAX WIN32_LEAN_AND_MEAN _USE_MATH_DEFINES _CRT_SECURE_NO_WARNINGS)
