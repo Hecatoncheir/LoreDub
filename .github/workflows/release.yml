@@ -44,11 +44,11 @@ jobs:
         with:
           # Для Vulkan сохраняем только результат сборки без исходников и объектов CMake.
           path: |
-            ~/AppData/Local/LoreDubBuildCache/*.zip
-            ~/AppData/Local/LoreDubBuildCache/python-3.11.9
-            ~/AppData/Local/LoreDubBuildCache/whisper-v1.8.2
-            ~/AppData/Local/LoreDubBuildCache/whisper.cpp-v1.8.2/build-vulkan/bin/Release/*.exe
-            ~/AppData/Local/LoreDubBuildCache/whisper.cpp-v1.8.2/build-vulkan/bin/Release/*.dll
+            ${{ runner.temp }}/LoreDubBuildCache/*.zip
+            ${{ runner.temp }}/LoreDubBuildCache/python-3.11.9
+            ${{ runner.temp }}/LoreDubBuildCache/whisper-v1.8.2
+            ${{ runner.temp }}/LoreDubBuildCache/whisper.cpp-v1.8.2/build-vulkan/bin/Release/*.exe
+            ${{ runner.temp }}/LoreDubBuildCache/whisper.cpp-v1.8.2/build-vulkan/bin/Release/*.dll
           key: loredub-runtime-whisper-1.8.2-python-3.11.9-torch-2.7.1-vulkan-${{ env.VULKAN_VERSION }}-v3
       - name: Install Inno Setup
         shell: pwsh
@@ -75,6 +75,9 @@ jobs:
         shell: pwsh
         run: dart run tool/prepare_release.dart --tag $env:RELEASE_TAG --output dist/release-notes.md
       - name: Build Windows setup
+        # В профиле runneradmin пути к журналам MSBuild для шейдеров превышают MAX_PATH.
+        env:
+          LOCALAPPDATA: ${{ runner.temp }}
         shell: pwsh
         run: ./scripts/build_setup.ps1 -ReleaseTag $env:RELEASE_TAG
       - name: Проверить Whisper с Vulkan в установленном приложении
