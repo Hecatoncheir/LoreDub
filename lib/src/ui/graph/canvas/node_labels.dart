@@ -80,7 +80,7 @@ class _Reading {
     PipelineNodeKind.source => l10n.pipelineNodeSource,
     PipelineNodeKind.recognition => _settings.usesGigaAm ? 'GigaAM' : l10n.pipelineNodeRecognition,
     PipelineNodeKind.translation => node.id == PipelineNodeIds.gigaChat ? 'GigaChat 3.1' : 'Marian',
-    PipelineNodeKind.voice => l10n.pipelineNodeVoice,
+    PipelineNodeKind.voice => _settings.usesGigaEdge ? 'GigaEdge TTS' : l10n.pipelineNodeVoice,
     PipelineNodeKind.mix => l10n.pipelineNodeMix,
     PipelineNodeKind.output => l10n.pipelineNodeOutput,
     PipelineNodeKind.character => facts.character(node.characterId)?.name ?? l10n.charactersNewName,
@@ -116,6 +116,8 @@ class _Reading {
     PipelineNodeKind.glossary => facts.pack(node.packId)?.name ?? l10n.pipelineGlossaryNoPack,
     PipelineNodeKind.screen => _screen(),
     PipelineNodeKind.detection => switch (facts.selection.voiceConverter) {
+      final converter? when converter.installed && _settings.usesGigaEdge =>
+        'WeSpeaker + OpenVoice',
       final converter? when converter.installed => converterShortName(l10n, converter.model),
       _ => l10n.pipelineNoConverter,
     },
@@ -151,6 +153,9 @@ class _Reading {
   /// voice picked for it, a line on a screen having no sound of its own to
   /// follow a speaker by.
   String _voice() {
+    if (_settings.usesGigaEdge && !_onScreen && facts.selection.clonesVoice) {
+      return 'WeSpeaker + OpenVoice';
+    }
     if (_onScreen) return _chosenVoice();
     return switch (_settings.voiceMode) {
       VoiceMode.original => l10n.voiceOriginal,
@@ -180,8 +185,7 @@ class _Reading {
   /// Where the node runs, or what it runs as, in capitals.
   String note() => switch (node.kind) {
     PipelineNodeKind.source => _sourceNote(),
-    PipelineNodeKind.recognition =>
-      _settings.usesGigaAm ? 'CPU' : _device(ComputeStage.recognition),
+    PipelineNodeKind.recognition => _device(ComputeStage.recognition),
     PipelineNodeKind.translation =>
       node.id == PipelineNodeIds.gigaChat ? 'OLLAMA' : _device(ComputeStage.translation),
     PipelineNodeKind.voice => _voiceNote(),
@@ -207,7 +211,10 @@ class _Reading {
   /// over the voice, the speech model's otherwise.
   String _voiceNote() {
     final converts = _onScreen ? _hearsVoices : facts.selection.clonesVoice;
-    return converts ? _device(ComputeStage.voiceConversion) : _device(ComputeStage.speech);
+    final speech = _device(ComputeStage.speech);
+    if (!converts) return speech;
+    final converter = _device(ComputeStage.voiceConversion);
+    return speech == converter ? speech : 'TTS $speech · OV $converter';
   }
 
   /// What of the pack the text it reads can meet, and how many entries
@@ -229,6 +236,9 @@ class _Reading {
   String _characterNote() {
     final character = facts.character(node.characterId);
     if (character == null) return '';
+    if (character.lora && facts.selection.omniVoice?.installed == true && _settings.originalVoice) {
+      return 'OmniVoice · LoRA';
+    }
     if (_onScreen && !_hearsVoices) return l10n.pipelineCharacterNeedsDetection;
     if (!_onScreen && !_settings.originalVoice) return l10n.pipelineCharacterNeedsOriginal;
     return character.vector.isEmpty

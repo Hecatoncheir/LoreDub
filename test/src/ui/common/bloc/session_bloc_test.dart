@@ -280,6 +280,25 @@ void main() {
     expect(repository.pausesTold, [true, false], reason: 'the capture is told, once each way');
   });
 
+  test('одна клавиша включает и выключает эфир без перезагрузки', () async {
+    pipeline.add(const EngineFollowed());
+    await settle();
+    const key = HotkeyPressed(HotkeyAction.togglePause);
+    repository.push(key);
+    await settle();
+    expect(repository.pausesTold, isEmpty);
+    stage(const SessionState(status: PipelineStatus.paused));
+    repository.push(key);
+    await settle();
+    expect(pipeline.state.status, PipelineStatus.listening);
+    repository.push(key);
+    repository.push(key);
+    await settle();
+    expect(repository.pausesTold, [false, true, false]);
+    expect(pipeline.state.status, PipelineStatus.listening);
+    expect(repository.stops, 0);
+  });
+
   test('stops for good from a pause', () async {
     stage(const SessionState(status: PipelineStatus.paused));
 

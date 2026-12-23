@@ -11,11 +11,11 @@ import '../common/module_label.dart';
 import '../common/section_note.dart';
 import 'bloc/downloads_bloc.dart';
 import '../settings/bloc/settings_bloc.dart';
+import 'whisper_chart_layout.dart';
 import 'whisper_model_chart.dart';
 import 'recognition_model_cards.dart';
 
-/// The Whisper builds. Size against quality is the whole choice, so it is
-/// drawn as a chart; a window too narrow for the bars gets plain cards.
+/// В узком окне те же модели показываются карточками.
 class RecognitionModelsSection extends StatelessWidget {
   const RecognitionModelsSection({
     super.key,
@@ -35,6 +35,8 @@ class RecognitionModelsSection extends StatelessWidget {
     final l10n = AppLocalizations.of(context);
     final cubit = context.read<DownloadsBloc>();
     final settings = context.read<SettingsBloc>();
+    final models = selection.recognitionModels
+      ..sort((a, b) => a.model.downloadBytes.compareTo(b.model.downloadBytes));
     final onSelect = running
         ? null
         : (ModelInstallState state) => settings.add(RecognitionModelChosen(state.model.id));
@@ -49,14 +51,18 @@ class RecognitionModelsSection extends StatelessWidget {
           SectionNote(l10n.recognitionNeedsEnglish),
         ],
         LayoutBuilder(
-          builder: (context, constraints) => constraints.maxWidth < WhisperModelChart.minimumWidth
-              ? RecognitionModelCards(selection: selection, downloads: downloads, running: running)
+          builder: (context, constraints) =>
+              constraints.maxWidth < WhisperChartLayout.minimumWidth(models.length)
+              ? RecognitionModelCards(
+                  models: models,
+                  selectedId: selection.recognition?.model.id,
+                  downloads: downloads,
+                  running: running,
+                )
               : Padding(
                   padding: const EdgeInsets.only(top: 18),
                   child: WhisperModelChart(
-                    models: selection.recognitionModels
-                        .where((item) => !item.model.isGigaAm)
-                        .toList(),
+                    models: models,
                     selectedId: selection.recognition?.model.id,
                     running: running,
                     isStopping: downloads.isStopping,

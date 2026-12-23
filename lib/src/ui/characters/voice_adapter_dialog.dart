@@ -59,8 +59,14 @@ class _VoiceAdapterDialogState extends State<VoiceAdapterDialog> {
 
   bool busy(VoiceCaptureState state) => state.isDoing(CardActivity.training, widget.card.id);
 
+  void _listen() {
+    final voices = context.read<VoiceCaptureBloc>();
+    voices.add(voices.state.sounding ? const SoundStopped() : ClipPlayed(widget.card.id));
+  }
+
   void _cancel() {
     final voices = context.read<VoiceCaptureBloc>();
+    if (voices.state.sounding) voices.add(const SoundStopped());
     if (busy(voices.state)) {
       voices.add(const AdapterCancelled());
     } else {
@@ -96,6 +102,8 @@ class _VoiceAdapterDialogState extends State<VoiceAdapterDialog> {
                 : AdapterOptions(
                     ready: widget.ready,
                     hasClip: hasClip,
+                    playing: state.sounding,
+                    onListen: _listen,
                     onChange: (value) => setState(() => transcript = value.trim()),
                     onImport: importAdapter,
                     onOpenVoice: () => choose(lora: false),
@@ -109,7 +117,10 @@ class _VoiceAdapterDialogState extends State<VoiceAdapterDialog> {
             ),
             if (canTrain)
               FilledButton(
-                onPressed: transcript.isEmpty ? null : () => choose(text: transcript),
+                key: const ValueKey('startLoraTraining'),
+                onPressed: transcript.isEmpty || state.sounding
+                    ? null
+                    : () => choose(text: transcript),
                 child: Text(l10n.trainAdapter),
               ),
           ],

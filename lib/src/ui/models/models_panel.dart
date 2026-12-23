@@ -4,11 +4,13 @@
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../domain/model_package.dart';
 import 'bloc/downloads_bloc.dart';
 import '../common/bloc/session_bloc.dart';
 import '../settings/bloc/settings_bloc.dart';
 import '../common/dashboard_context.dart';
 import 'language_pairs_section.dart';
+import 'preset_picker.dart';
 import '../../../l10n/app_localizations.dart';
 import '../common/module_label.dart';
 import 'recognition_model_cards.dart';
@@ -33,6 +35,12 @@ class ModelsPanel extends StatelessWidget {
           key: const ValueKey('modelsList'),
           padding: const EdgeInsets.fromLTRB(28, 12, 28, 28),
           children: [
+            PresetPicker(
+              downloads: downloads,
+              running: running,
+              device: context.selection.settings.computeDevice,
+            ),
+            const SizedBox(height: 22),
             RecognitionModelsSection(
               selection: context.selection,
               downloads: downloads,
@@ -53,8 +61,7 @@ class ModelsPanel extends StatelessWidget {
             const SizedBox(height: 26),
             ModuleLabel(number: '04', label: AppLocalizations.of(context).optionalModels),
             RecognitionModelCards(
-              optional: true,
-              selection: context.selection,
+              models: context.selection.ofKind(ModelKind.characterVoice),
               downloads: downloads,
               running: running,
             ),

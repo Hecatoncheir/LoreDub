@@ -19,9 +19,11 @@ class StageDevicePicker extends StatelessWidget {
     required this.stage,
     required this.facts,
     required this.availability,
+    this.label,
   });
 
   final ComputeStage stage;
+  final String? label;
   final PipelineFacts facts;
   final ComputeAvailability availability;
 
@@ -34,13 +36,14 @@ class StageDevicePicker extends StatelessWidget {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final downloads = context.read<DownloadsBloc>().state;
+    final runtime = facts.settings.runtimeStage(stage);
     final ready = [
-      for (final backend in stageBackends(stage))
-        if (downloads.isBackendReady(stage, backend)) backend,
+      for (final backend in stageBackends(runtime))
+        if (downloads.isBackendReady(runtime, backend)) backend,
     ];
     final current = facts.backendOf(stage, availability);
     return InspectorField(
-      label: l10n.settingsComputeDevice,
+      label: label ?? l10n.settingsComputeDevice,
       child: DropdownButtonFormField<ComputeBackend>(
         key: ValueKey('graph-device-${stage.name}-${current.name}'),
         initialValue: ready.contains(current) ? current : null,

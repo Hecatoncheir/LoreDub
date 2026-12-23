@@ -88,6 +88,7 @@ class DashboardProviders extends StatelessWidget {
           context.read(),
           context.read(),
           context.read<FailureCubit>(),
+          sessions: context.read(),
         ),
       ),
       BlocProvider(

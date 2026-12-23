@@ -20,6 +20,7 @@ class WorkerChannel {
   /// with: a reply that never came is usually explained there.
   final String? Function() _lastWords;
   final _pending = <int, Completer<Map<String, Object?>>>{};
+  final _listeners = <int, void Function(String, String?)>{};
   var _nextId = 0;
 
   /// Writes [body] to [worker] as one request and answers with the reply.
@@ -30,14 +31,17 @@ class WorkerChannel {
     StringSink worker,
     Map<String, Object?> body, {
     required Duration timeout,
+    void Function(String, String?)? onPart,
   }) async {
     final id = ++_nextId;
     final reply = Completer<Map<String, Object?>>();
     _pending[id] = reply;
-    worker.writeln(jsonEncode({'id': id, ...body}));
+    if (onPart != null) _listeners[id] = onPart;
+    worker.writeln(jsonEncode({'id': id, if (onPart != null) 'stream': true, ...body}));
     final response = await reply.future.timeout(
       timeout,
       onTimeout: () {
+        _listeners.remove(id);
         _pending.remove(id);
         throw LoreDubFailure(FailureCode.workerTimeout, detail: _lastWords());
       },
@@ -51,7 +55,14 @@ class WorkerChannel {
   /// Hands a reply to whoever asked for it. A line carrying no request id,
   /// or one nobody waits for any longer, answers nobody.
   void answer(Map<String, Object?> message) {
-    if (message['id'] case final int id) _pending.remove(id)?.complete(message);
+    final id = message['id'];
+    if (id is! int) return;
+    if (message['type'] == 'speechPart') {
+      _listeners[id]?.call(message['wave']! as String, message['speaker'] as String?);
+      return;
+    }
+    _listeners.remove(id);
+    _pending.remove(id)?.complete(message);
   }
 
   /// Fails every request still waiting with [error]: the worker they were
@@ -60,6 +71,7 @@ class WorkerChannel {
     for (final reply in _pending.values) {
       if (!reply.isCompleted) reply.completeError(error);
     }
+    _listeners.clear();
     _pending.clear();
   }
 }

@@ -4,6 +4,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lore_dub/src/domain/app_settings.dart';
 import 'package:lore_dub/src/domain/compute_device.dart';
+import 'package:lore_dub/src/domain/dubbing_preset.dart';
 
 void main() {
   const nvidia = GraphicsAdapter(
@@ -25,6 +26,26 @@ void main() {
     vulkanLoader: true,
     installedRuntimes: runtimes,
   );
+
+  test('GigaAM и другие этапы используют CUDA без установки Whisper', () {
+    final gpu = DubbingPreset.recommended.apply(const AppSettings());
+    final cpu = DubbingPreset.recommended.apply(gpu, device: ComputeDevice.cpu);
+    final ready = nvidiaMachine(runtimes: {'torch-cuda'});
+    for (final stage in ComputeStage.values) {
+      expect(gpu.backendFor(stage, ready), ComputeBackend.cuda);
+      expect(cpu.backendFor(stage, ready), ComputeBackend.cpu);
+      expect(gpu.backendFor(stage, nvidiaMachine()), ComputeBackend.cpu);
+    }
+    final whisper = amdMachine(runtimes: {'whisper-vulkan'});
+    expect(gpu.backendFor(ComputeStage.recognition, whisper), ComputeBackend.cpu);
+    expect(
+      DubbingPreset.accurate.apply(gpu).backendFor(ComputeStage.recognition, whisper),
+      ComputeBackend.vulkan,
+    );
+    final pinned = gpu.withBackend(ComputeStage.recognition, ComputeBackend.cpu);
+    expect(pinned.backendFor(ComputeStage.recognition, ready), ComputeBackend.cpu);
+    expect(pinned.backendFor(ComputeStage.speech, ready), ComputeBackend.cuda);
+  });
 
   ComputeBackend resolve(
     ComputeStage stage,

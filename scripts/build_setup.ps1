@@ -2,7 +2,9 @@
 # SPDX-License-Identifier: MIT
 
 param(
-  [string]$ReleaseTag = ""
+  [string]$ReleaseTag = "",
+  [switch]$UseExistingBuild,
+  [switch]$CheckInstaller
 )
 
 $ErrorActionPreference = "Stop"
@@ -27,16 +29,19 @@ $BuildVersion = $PubspecVersion
 # Each of these is a program, and a program's exit code stops nothing by
 # itself: unchecked, a tag whose analysis or tests failed went on to be built
 # and published. A line added here goes through Invoke-Native as well.
-Invoke-Native { flutter config --enable-windows-desktop }
-Invoke-Native { flutter pub get }
-Invoke-Native { dart run tool/ffigen.dart }
-Invoke-Native { flutter analyze --fatal-infos }
-Invoke-Native { flutter test }
-Invoke-Native { flutter build windows --release --build-name $BuildVersion }
+if (-not $UseExistingBuild) {
+  Invoke-Native { flutter config --enable-windows-desktop }
+  Invoke-Native { flutter pub get }
+  Invoke-Native { dart run tool/ffigen.dart }
+  Invoke-Native { flutter analyze --fatal-infos }
+  Invoke-Native { flutter test }
+  Invoke-Native { flutter build windows --release --build-name $BuildVersion }
+}
 
 $ReleaseDirectory = "build\windows\x64\runner\Release"
+Get-Item "$ReleaseDirectory\lore_dub.exe" -ErrorAction Stop | Out-Null
 $RuntimeFlags = @()
-if ($EffectiveTag) { $RuntimeFlags += "-RequireVulkan" }
+if ($EffectiveTag -or $CheckInstaller) { $RuntimeFlags += "-RequireVulkan" }
 Invoke-Native {
   powershell -NoProfile -ExecutionPolicy Bypass -File scripts\prepare_windows_runtime.ps1 `
     -Destination (Join-Path $ReleaseDirectory "runtime") @RuntimeFlags
@@ -70,4 +75,11 @@ try {
   Invoke-Native { & $Iscc "/DAppVersion=$PackageVersion" (Join-Path $ShortRoot "installer\lore_dub.iss") }
 } finally {
   [IO.Directory]::Delete($ShortRoot)
+}
+
+if ($CheckInstaller) {
+  $Setup = Get-Item "dist/LoreDub-$PackageVersion-windows-x64-setup.exe"
+  Invoke-Native { & "$PSScriptRoot\test_windows.ps1" -Installer $Setup.FullName }
+  $Hash = (Get-FileHash $Setup.FullName -Algorithm SHA256).Hash.ToLowerInvariant()
+  "$Hash  $($Setup.Name)" | Set-Content -Encoding Ascii "$($Setup.FullName).sha256"
 }

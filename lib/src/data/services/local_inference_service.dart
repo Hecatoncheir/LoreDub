@@ -138,6 +138,9 @@ class LocalInferenceService {
   String? get spokenLanguage => _spokenLanguage;
 
   /// What the worker actually put the translator on, as it reported at start.
+  String? _recognitionDevice;
+  ComputeBackend? get recognitionBackend => _backendOf(_recognitionDevice);
+
   String? _translationDevice;
   ComputeBackend? get translationBackend => _backendOf(_translationDevice);
 
@@ -209,6 +212,7 @@ class LocalInferenceService {
     // handle to it about to be overwritten and nobody left to end it.
     if (_worker != null) await _endWorker();
     _throwIfSuperseded(generation);
+    _recognitionDevice = null;
     _speechDevice = null;
     _converterDevice = null;
     // A language the user named is used as is; anything else is detected once
@@ -245,6 +249,7 @@ class LocalInferenceService {
     _worker = worker;
     final said = await worker.handshake(startupLimit);
     _throwIfSuperseded(generation);
+    _recognitionDevice = said['recognitionDevice'] as String?;
     _translationDevice = said['device'] as String?;
     _speechDevice = said['speechDevice'] as String?;
     _converterDevice = said['converterDevice'] as String?;
@@ -300,7 +305,15 @@ class LocalInferenceService {
 
   /// The real [ProcessLauncher].
   static Future<Process> _startInterpreter(String executable, List<String> arguments) =>
-      Process.start(executable, arguments, environment: const {'PYTHONIOENCODING': 'utf-8'});
+      Process.start(
+        executable,
+        arguments,
+        environment: {
+          'PYTHONIOENCODING': 'utf-8',
+          'LOREDUB_RUNTIME': bundledRuntimeDirectory(),
+          if (Platform.isLinux) ...cudaLibraryPath(arguments, Platform.environment),
+        },
+      );
 
   /// Copies one of the bundled runtime scripts into the work directory,
   /// where the interpreter can reach it, and answers with what it wrote.
@@ -322,6 +335,8 @@ class LocalInferenceService {
   static const _shortenedAudioContext = 1000;
 
   Future<InferenceResult?> processSegment({
+    Future<bool> Function()? beforeSpeech,
+    void Function(String, String?)? onPart,
     required String wavePath,
 
     /// Full path to the ggml model file, which the user chooses.
@@ -345,9 +360,36 @@ class LocalInferenceService {
     /// is where nearly all of the recognition time goes.
     bool roughRecognition = false,
   }) async {
-    if (whisperModel == null) return _processGigaAm(wavePath, speed);
+    final generation = _generation;
+    final english = whisperModel == null
+        ? await _recognizeGigaAm(wavePath)
+        : await _recognizeWhisper(
+            wavePath,
+            whisperModel,
+            threads,
+            translateSpeech,
+            roughRecognition,
+          );
+    if (english == null || english.isEmpty) return null;
+    if (beforeSpeech != null && !await beforeSpeech()) return null;
+    _throwIfSuperseded(generation);
+    return processText(
+      english,
+      originalWavePath: wavePath,
+      speed: speed,
+      translate: translate,
+      onPart: onPart,
+    );
+  }
+
+  Future<String?> _recognizeWhisper(
+    String wavePath,
+    String model,
+    int threads,
+    bool translateSpeech,
+    bool roughRecognition,
+  ) async {
     final whisper = _whisperExecutable ?? await resolveWhisperExecutable();
-    final model = whisperModel;
     if (!await File(model).exists()) {
       throw LoreDubFailure(FailureCode.whisperModelMissing, detail: model);
     }
@@ -385,20 +427,12 @@ class LocalInferenceService {
     // or "[BLANK_AUDIO]" has nothing to translate once it is taken out.
     final english = withoutSoundCaptions(await outputFile.readAsString());
     await outputFile.delete();
-    if (english.isEmpty) return null;
-
-    // The captured audio is still on disk here: the worker reads its pitch to
-    // decide whose voice to answer in.
-    return processText(english, originalWavePath: wavePath, speed: speed, translate: translate);
+    return english;
   }
 
-  Future<InferenceResult?> _processGigaAm(String wavePath, double? speed) async {
-    final generation = _generation;
+  Future<String> _recognizeGigaAm(String wavePath) async {
     final result = await _ask({'recognize': wavePath}, timeout: const Duration(minutes: 2));
-    _throwIfSuperseded(generation);
-    final text = withoutSoundCaptions(result['text']! as String);
-    if (text.isEmpty) return null;
-    return processText(text, originalWavePath: wavePath, speed: speed);
+    return withoutSoundCaptions(result['text']! as String);
   }
 
   /// The voice in [wavePath], as a character's card keeps it: the
@@ -511,10 +545,14 @@ class LocalInferenceService {
 
   /// Asks the running worker for something only it can answer, failing as
   /// `workerNotRunning` when there is none to ask.
-  Future<Map<String, Object?>> _ask(Map<String, Object?> body, {required Duration timeout}) async {
+  Future<Map<String, Object?>> _ask(
+    Map<String, Object?> body, {
+    required Duration timeout,
+    void Function(String, String?)? onPart,
+  }) async {
     final worker = _worker;
     if (worker == null) throw const LoreDubFailure(FailureCode.workerNotRunning);
-    return worker.request(body, timeout: timeout);
+    return worker.request(body, timeout: timeout, onPart: onPart);
   }
 
   /// Tells a running worker something that changes how it reads from now
@@ -532,6 +570,7 @@ class LocalInferenceService {
   /// language and is voiced as it is.
   Future<InferenceResult> processText(
     String english, {
+    void Function(String, String?)? onPart,
     String? originalWavePath,
     bool translate = true,
 
@@ -542,12 +581,16 @@ class LocalInferenceService {
     final normalized = english.trim();
     if (normalized.isEmpty) throw ArgumentError.value(english, 'english', 'is empty');
 
-    final response = await _ask({
-      'text': normalized,
-      'wave': ?originalWavePath,
-      'speed': ?speed,
-      if (!translate) 'translate': false,
-    }, timeout: const Duration(minutes: 2));
+    final response = await _ask(
+      {
+        'text': normalized,
+        'wave': ?originalWavePath,
+        'speed': ?speed,
+        if (!translate) 'translate': false,
+      },
+      timeout: const Duration(minutes: 2),
+      onPart: onPart,
+    );
     final silenced = response['silenced'] == true;
     return InferenceResult(
       english: normalized,

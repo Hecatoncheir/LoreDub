@@ -21,7 +21,7 @@ import re
 import numpy as np
 import torch
 
-from onnx_speech import providers_for
+from onnx_speech import providers_for, session_options
 from tone_converter import resample
 
 # A line is cut where the voice starts and stops, with this much kept on
@@ -42,12 +42,11 @@ def _directory(path):
 def _session(path, threads, providers):
     import onnxruntime
 
-    options = onnxruntime.SessionOptions()
+    options = session_options(threads)
     # Measured: planning the reuse of memory over this graph's 29 000 nodes
     # is what opening it costs -- 100 s with it, 3 s without, and a line is
     # read in the same time either way.
     options.enable_mem_reuse = False
-    options.intra_op_num_threads = max(1, threads)
     # The card's copies between its nodes and the processor's are announced
     # as a warning on every load; they are the model's shape, not a fault.
     options.log_severity_level = 3

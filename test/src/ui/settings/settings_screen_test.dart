@@ -22,6 +22,9 @@ import 'package:lore_dub/src/ui/settings/voice_choice_field.dart';
 import 'package:lore_dub/src/ui/shell/bloc/navigation_cubit.dart';
 import 'package:lore_dub/src/ui/theme.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:lore_dub/src/ui/common/bloc/session_bloc.dart';
+import 'package:lore_dub/src/domain/pipeline_state.dart';
+import 'package:mocktail/mocktail.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../../support/dashboard_harness.dart';
@@ -111,9 +114,10 @@ void main() {
       expect(find.text(preset), findsWidgets, reason: preset);
     }
     // One row per stage, named as the player knows them.
-    expect(find.text('Whisper'), findsOneWidget);
+    expect(find.text('GigaAM-v4'), findsOneWidget);
     expect(find.text('Перевод'), findsOneWidget);
-    expect(find.text('Озвучка'), findsOneWidget);
+    expect(find.text('GigaEdge'), findsOneWidget);
+    expect(find.text('WeSpeaker + OpenVoice'), findsOneWidget);
   });
 
   testWidgets('says what the compute choice leaves to say, and nothing else', (tester) async {
@@ -156,12 +160,10 @@ void main() {
     await tester.tap(find.text('Настройки'));
     await tester.pumpAndSettle();
 
-    final speech = find.text('Озвучка');
+    final speech = find.byKey(const ValueKey('backendCell-speech-cpu'));
     await tester.scrollUntilVisible(speech, 300, scrollable: settingsScroller());
     await tester.pumpAndSettle();
 
-    // Silero rides on the worker's torch, which has no Vulkan build at all.
-    // CUDA it would take; this machine simply has no card to give it.
     Finder cell(String backend) => find.byKey(ValueKey('backendCell-speech-$backend'));
     expect(
       find.descendant(
@@ -711,7 +713,7 @@ void main() {
         const Size(1280, 1000),
       );
       await tester.scrollUntilVisible(
-        find.textContaining('Vosk на видеокарте быстрее только на повторах'),
+        find.byKey(const ValueKey('backendCell-speech-cpu')),
         300,
         scrollable: settingsScroller(),
       );
@@ -772,10 +774,54 @@ void main() {
       await tester.pumpAndSettle();
     }
 
+    testWidgets(
+      'в Linux сочетание назначается в системном диалоге',
+      (tester) async {
+        final cubits = stage(buildCubits(), section: DashboardSection.settings);
+        await pumpDashboard(tester, cubits, const Size(1280, 1000));
+        final shortcut = find.byKey(const ValueKey('linuxPauseKey'));
+        await tester.scrollUntilVisible(shortcut, 300, scrollable: settingsScroller());
+        expect(find.byKey(const ValueKey('startPaused')), findsOneWidget);
+        expect(find.byKey(const ValueKey('snapshotHotkey')), findsNothing);
+        expect(find.text('Настроить клавишу в игре'), findsOneWidget);
+      },
+      variant: TargetPlatformVariant.only(TargetPlatform.linux),
+    );
+
+    testWidgets('запуск на паузе отключается и сохраняется', (tester) async {
+      await pumpHotkeys(tester);
+      final control = find.byKey(const ValueKey('startPaused'));
+      await tester.ensureVisible(control);
+      await tester.pumpAndSettle();
+      expect(tester.widget<Switch>(control).value, isTrue);
+      await tester.tap(control);
+      await tester.pumpAndSettle();
+      expect((await SettingsService().load()).startPaused, isFalse);
+      expect(find.byKey(const ValueKey('settingsPause')), findsNothing);
+    });
+
+    for (final status in [PipelineStatus.paused, PipelineStatus.listening]) {
+      testWidgets('переключение из настроек при ${status.name}', (tester) async {
+        final session = sessionShowing(SessionState(status: status));
+        final cubits = stage(buildCubits(session: session), section: DashboardSection.settings);
+        await pumpDashboard(tester, cubits, const Size(1280, 900));
+        final control = find.byKey(const ValueKey('settingsPause'));
+        await tester.scrollUntilVisible(control, 200, scrollable: settingsScroller());
+        await tester.pumpAndSettle();
+        final label = status == PipelineStatus.paused ? 'Продолжить' : 'Пауза';
+        expect(find.descendant(of: control, matching: find.text(label)), findsOneWidget);
+        expect(tester.widget<Switch>(find.byKey(const ValueKey('startPaused'))).onChanged, isNull);
+        await tester.tap(control);
+        await tester.pumpAndSettle();
+        verify(() => session.add(const PauseToggled())).called(1);
+      });
+    }
+
     testWidgets('comes with a combination for each action', (tester) async {
       await pumpHotkeys(tester);
 
       expect(find.text('Горячие клавиши'), findsOneWidget);
+      expect(keysHeld('Ctrl + Alt + Space'), findsOneWidget);
       expect(keysHeld('Ctrl + Alt + P'), findsOneWidget);
       expect(keysHeld('Ctrl + Alt + R'), findsOneWidget);
       expect(keysHeld('Ctrl + Alt + S'), findsOneWidget);
@@ -853,7 +899,7 @@ void main() {
         LogicalKeyboardKey.keyR,
       ]);
 
-      expect(find.text('Это сочетание уже назначено на «Восстановление»'), findsOneWidget);
+      expect(find.text('Это сочетание уже назначено на «Продолжить»'), findsOneWidget);
     });
 
     testWidgets('lets a combination be removed', (tester) async {

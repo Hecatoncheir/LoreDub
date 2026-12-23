@@ -303,7 +303,34 @@ void main() {
       expect(native.stops, 1);
     });
 
-    test('says where the worker put each stage before the capture starts', () async {
+    test('слышит игру до готовности моделей и отменяет захват при ошибке', () async {
+      final starting = engine.start(
+        const LiveSessionConfig(
+          worker: WorkerPlan(
+            threads: 2,
+            pythonExecutable: 'python.exe',
+            runtimeDirectory: 'rt',
+            models: ModelPaths(whisper: 'ggml.bin', speech: 'speech.pt'),
+            speaker: 'xenia',
+          ),
+          lines: LineRules(targetLanguage: 'ru'),
+          capture: CapturePlan(mode: CaptureMode.audio, processId: 7),
+        ),
+      );
+      final failed = expectLater(starting, throwsA(isA<LoreDubFailure>()));
+      held.handOver();
+      await _until(() => held.asked == 2);
+      held.handOver();
+      await _until(() => native.started.isNotEmpty && workers.isNotEmpty);
+      expect(native.readyCalls, 0);
+      expect(eventsOf<SessionStateChanged>(), isEmpty);
+      workers.last.exit(1);
+      await failed;
+      expect(native.stops, 1);
+      expect(native.readyCalls, 0);
+    });
+
+    test('сообщает устройства после подготовки захвата и моделей', () async {
       final starting = engine.start(
         const LiveSessionConfig(
           worker: WorkerPlan(
@@ -328,6 +355,9 @@ void main() {
       );
       held.handOver();
       await starting;
+      await settle();
+      expect(native.started.single['bufferUntilReady'], 1);
+      expect(native.readyCalls, 1);
 
       expect(
         [
@@ -572,6 +602,11 @@ class _FakeNative extends Fake implements NativeBridge {
   int stops = 0;
   final _events = Queue<String>();
 
+  int readyCalls = 0;
+
+  @override
+  void captureReady() => readyCalls++;
+
   @override
   int start(String configJson) {
     started.add(jsonDecode(configJson) as Map<String, Object?>);
@@ -646,6 +681,7 @@ class _HeldInference extends Fake implements LocalInferenceService {
   @override
   Future<InferenceResult> processText(
     String english, {
+    void Function(String, String?)? onPart,
     String? originalWavePath,
     bool translate = true,
     double? speed,

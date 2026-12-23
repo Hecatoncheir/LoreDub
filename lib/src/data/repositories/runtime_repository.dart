@@ -13,7 +13,7 @@ class RuntimeRepository {
 
   final RuntimeStorageService _storage;
 
-  List<RuntimePackage> get catalog => Platform.isLinux ? const [] : runtimeCatalog;
+  List<RuntimePackage> get catalog => Platform.isLinux ? linuxRuntimeCatalog : runtimeCatalog;
 
   Future<Set<String>> installedIds() => _storage.installedRuntimeIds();
 

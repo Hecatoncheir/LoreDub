@@ -19,6 +19,7 @@ Future<void> main() async {
     'ld_stop_wave',
     'ld_decode_audio',
     'ld_start',
+    'ld_capture_ready',
     'ld_stop',
     'ld_set_paused',
     'ld_hold_take',

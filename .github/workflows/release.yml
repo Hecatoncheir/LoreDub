@@ -25,7 +25,6 @@ jobs:
     runs-on: windows-latest
     env:
       RELEASE_TAG: ${{ inputs.tag || github.ref_name }}
-      VULKAN_VERSION: "1.4.328.1"
     permissions:
       contents: write
     steps:
@@ -39,59 +38,12 @@ jobs:
           flutter-version: 3.50.4
           channel: stable
           cache: true
-      - name: Cache bundled inference runtime
-        uses: actions/cache@v6
-        with:
-          # Для Vulkan сохраняем только результат сборки без исходников и объектов CMake.
-          path: |
-            ${{ runner.temp }}/LoreDubBuildCache/*.zip
-            ${{ runner.temp }}/LoreDubBuildCache/python-3.11.9
-            ${{ runner.temp }}/LoreDubBuildCache/whisper-v1.8.2
-            ${{ runner.temp }}/LoreDubBuildCache/whisper.cpp-v1.8.2/build-vulkan/bin/Release/*.exe
-            ${{ runner.temp }}/LoreDubBuildCache/whisper.cpp-v1.8.2/build-vulkan/bin/Release/*.dll
-          key: loredub-runtime-whisper-1.8.2-python-3.11.9-torch-2.7.1-vulkan-${{ env.VULKAN_VERSION }}-v3
-      - name: Install Inno Setup
-        shell: pwsh
-        run: choco install innosetup --yes --no-progress
-      - name: Установить Vulkan SDK для Whisper
-        shell: pwsh
-        run: |
-          $sdk = Join-Path $env:RUNNER_TEMP "VulkanSDK"
-          $installer = Join-Path $env:RUNNER_TEMP "vulkan_sdk.exe"
-          $url = "https://sdk.lunarg.com/sdk/download/$env:VULKAN_VERSION/windows/vulkan_sdk.exe"
-          Invoke-WebRequest -Uri $url -OutFile $installer -MaximumRetryCount 3
-          $sha256 = "a8675df6d538079c2a719a9373994948091db785b48f142e024254e76348d16c"
-          if ((Get-FileHash $installer -Algorithm SHA256).Hash -ne $sha256) {
-            throw "Контрольная сумма Vulkan SDK не совпадает"
-          }
-          $arguments = "--root `"$sdk`" --accept-licenses --default-answer --confirm-command install"
-          $setup = Start-Process $installer -ArgumentList $arguments -Wait -PassThru
-          if ($setup.ExitCode -ne 0) { throw "Ошибка установки Vulkan SDK ($($setup.ExitCode))" }
-          & "$sdk\Bin\glslc.exe" --version
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          "VULKAN_SDK=$sdk" >> $env:GITHUB_ENV
-          "$sdk\Bin" >> $env:GITHUB_PATH
       - name: Validate version against pubspec.yaml and CHANGELOG.md
         shell: pwsh
         run: dart run tool/prepare_release.dart --tag $env:RELEASE_TAG --output dist/release-notes.md
-      - name: Build Windows setup
-        # В профиле runneradmin пути к журналам MSBuild для шейдеров превышают MAX_PATH.
-        env:
-          LOCALAPPDATA: ${{ runner.temp }}
-        shell: pwsh
-        run: ./scripts/build_setup.ps1 -ReleaseTag $env:RELEASE_TAG
-      - name: Проверить Whisper с Vulkan в установленном приложении
-        shell: pwsh
-        run: |
-          $installer = Get-Item "dist/LoreDub-$($env:RELEASE_TAG.TrimStart('v'))-windows-x64-setup.exe"
-          $app = Join-Path $env:RUNNER_TEMP "LoreDub"
-          $arguments = "/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /DIR=`"$app`""
-          $setup = Start-Process $installer.FullName -ArgumentList $arguments -Wait -PassThru
-          if ($setup.ExitCode -ne 0) { throw "Ошибка установки LoreDub ($($setup.ExitCode))" }
-          $whisper = Join-Path $app "runtime\whisper-vulkan"
-          Get-Item "$whisper\ggml-vulkan.dll" -ErrorAction Stop
-          & "$whisper\whisper-cli.exe" --help
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - uses: ./.github/actions/build-windows
+        with:
+          release-tag: ${{ env.RELEASE_TAG }}
       - name: Prepare release notes with the setup's SHA-256
         shell: pwsh
         run: |

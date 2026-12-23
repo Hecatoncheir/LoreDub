@@ -14,4 +14,4 @@ select = ["E4", "E7", "E9", "F", "I", "B"]
 [lint.isort]
 # The worker imports its own modules by name from the directory it runs in.
 known-first-party = ["audio", "dubbing_text", "english_g2p", "gigaam", "giga_chat", "kokoro_voice", "omni_client", "onnx_speech",
-                     "protocol", "tone_converter", "voices", "vosk_voice", "inference_worker"]
+                     "protocol", "speech_parts", "tone_converter", "voices", "vosk_voice", "inference_worker"]

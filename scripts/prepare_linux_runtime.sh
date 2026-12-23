@@ -38,6 +38,10 @@ prepare_whisper() {
 }
 
 prepare_whisper
+edge="$cache/gigaedge-build"
+cmake -S native/gigaedge -B "$edge" -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_CXX_COMPILER=clang++
+cmake --build "$edge" --parallel 4
+cmake --install "$edge" --prefix "$runtime/gigaedge"
 fingerprint=$(sha256sum scripts/{prepare_linux_runtime.sh,linux-requirements.txt})
 if [[ ! -f "$cache/python.ready" || $(<"$cache/python.ready") != "$fingerprint" || ! -x "$runtime/python/bin/python3" ]]; then
   rm -rf "$runtime/python"

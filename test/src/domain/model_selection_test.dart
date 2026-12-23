@@ -9,6 +9,38 @@ import 'package:lore_dub/src/domain/model_selection.dart';
 import 'package:lore_dub/src/domain/spoken_language.dart';
 
 void main() {
+  test('русский синтезатор и готовность зависят от выбранного пакета', () {
+    const edge = AppSettings(russianSpeech: RussianSpeech.gigaEdge);
+    final rows = [
+      for (final package in modelCatalog)
+        ModelInstallState(model: package, installed: package.id != gigaEdgeModelId),
+    ];
+    final vosk = ModelSelection(models: rows, settings: const AppSettings());
+    final missing = ModelSelection(models: rows, settings: edge);
+    expect(vosk.isLanguageReady('ru'), isTrue);
+    expect(missing.isLanguageReady('ru'), isFalse);
+    expect(missing.isLanguageReady('en'), isTrue);
+    expect(missing.screenModelsInstalled, isFalse);
+    expect(missing.requiredModelsInstalled, isFalse);
+    expect(missing.speaksSamples, isFalse);
+    expect(missing.languagePairs.first.speech?.model.id, gigaEdgeModelId);
+    expect(missing.availableVoices.map((option) => option.id), ['voice_1', 'voice_2']);
+    expect(missing.canFollowSpeaker, isTrue);
+    expect(missing.voice, 'voice_1');
+    expect(edge.withTargetLanguage('en').usesGigaEdge, isFalse);
+    final onlyEdge = ModelSelection(
+      models: rows
+          .map(
+            (row) => ModelInstallState(model: row.model, installed: row.model.id != 'vosk-ru-0.9'),
+          )
+          .toList(),
+      settings: edge,
+    );
+    expect(onlyEdge.isLanguageReady('ru'), isTrue);
+    expect(onlyEdge.requiredModelsInstalled, isTrue);
+    expect(onlyEdge.screenModelsInstalled, isTrue);
+  });
+
   /// Every package on disk, except the voice converter unless asked for.
   List<ModelInstallState> installed({bool converter = true}) => [
     for (final model in modelCatalog)

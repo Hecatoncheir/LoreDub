@@ -63,11 +63,14 @@ LD_API int32_t ld_stop_wave(void);
 // negative error code.
 LD_API int32_t ld_decode_audio(const char* utf8_path, const char* utf8_output_path);
 
+// При startPaused = 1 ждём ld_set_paused(0) перед первой репликой.
 // Starts/stops the real-time pipeline. Config is a UTF-8 JSON object. Events
 // are retrieved using ld_poll_event_json. With captureMode "ocr", ocrSource
 // picks what the frame is read out of: "screen" for the virtual screen,
 // anything else for processId's window while it is in front.
 LD_API int32_t ld_start(const char* config_json);
+// При bufferUntilReady = 1 начало диалога остаётся в памяти до этого вызова.
+LD_API void ld_capture_ready(void);
 LD_API int32_t ld_stop(void);
 
 // Holds the capture open as one take (1), or lets it go (0). While held,
@@ -81,18 +84,14 @@ LD_API int32_t ld_stop(void);
 // one answers zero. A take nobody let go of ends at three minutes.
 LD_API int32_t ld_hold_take(int32_t holding);
 
-// Pauses (1) or resumes (0) the running pipeline without tearing it down.
-// While paused, capture keeps its devices; recognized subtitle text is
-// dropped here, and audio segments are dropped by the caller.
+// На паузе (1) устройство остаётся открытым. Аудиопакеты и текст
+// пропускаются. После снятия паузы (0) начинаем с новой фразы.
 LD_API int32_t ld_set_paused(int32_t paused);
 
-// Registers system-wide hotkeys for pausing, resuming, selecting an area of
-// the screen and drawing the subtitle frame. Config is a flat UTF-8 JSON
-// object with pauseKey, pauseModifiers, resumeKey, resumeModifiers,
-// snapshotKey, snapshotModifiers, frameKey and frameModifiers: Windows
-// virtual-key codes and MOD_* flags, a zero key leaving that action unbound.
-// Presses arrive as {"type":"hotkey","action":"pause"|"resume"} events, a
-// combination Windows refuses as {"type":"hotkeyTaken","action":...}.
+// Глобальные сочетания Windows задаются парами Key и Modifiers в JSON.
+// Префиксы полей — togglePause, pause, resume, frameOverlay, snapshot, frame.
+// Нулевой код клавиши снимает привязку. Событие hotkey содержит имя
+// действия в поле action, hotkeyTaken сообщает о занятом сочетании.
 //
 // The last two keys are held rather than pressed: the player draws a
 // rectangle over the screen while one is down. Letting the snapshot key go

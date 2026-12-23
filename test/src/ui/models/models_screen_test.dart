@@ -8,6 +8,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:lore_dub/src/data/services/model_catalog.dart';
 import 'package:lore_dub/src/data/services/settings_service.dart';
 import 'package:lore_dub/src/domain/app_settings.dart';
+import 'package:lore_dub/src/domain/dubbing_preset.dart';
+import 'package:lore_dub/src/domain/compute_device.dart';
 import 'package:lore_dub/src/domain/model_package.dart';
 import 'package:lore_dub/src/domain/pipeline_state.dart' show PipelineStatus;
 import 'package:lore_dub/src/ui/models/bloc/downloads_bloc.dart';
@@ -79,6 +81,25 @@ void main() {
 
     Finder tile(String language) => find.byKey(ValueKey('languageTile-$language'));
     Finder on(String language, Finder what) => find.descendant(of: tile(language), matching: what);
+
+    testWidgets('переключает голос на GigaEdge и сохраняет этот выбор', (tester) async {
+      final cubits = await pumpTiles(tester);
+      final chip = find.byKey(const ValueKey('russianSpeech-gigaEdge'));
+      await tester.ensureVisible(chip);
+      await tester.tap(chip);
+      await tester.pumpAndSettle();
+      expect(cubits.selection.speechPackage?.id, gigaEdgeModelId);
+      expect((await SettingsService().load()).usesGigaEdge, isTrue);
+      await tester.tap(find.byKey(const ValueKey('russianSpeech-vosk')));
+      await tester.pumpAndSettle();
+      expect(cubits.selection.speechPackage?.id, 'vosk-ru-0.9');
+    });
+
+    testWidgets('во время эфира синтезатор переключить нельзя', (tester) async {
+      await pumpTiles(tester, status: PipelineStatus.listening);
+      final chip = find.byKey(const ValueKey('russianSpeech-gigaEdge'));
+      expect(tester.widget<ChoiceChip>(chip).onSelected, isNull);
+    });
 
     testWidgets('holds a translator and a voice in one tile, for Russian alone', (tester) async {
       await pumpTiles(tester);
@@ -200,6 +221,58 @@ void main() {
     );
   });
 
+  testWidgets('рекомендуемый набор выбран первым и ждёт нажатия кнопки', (tester) async {
+    final rows = catalogue(installed: false);
+    final cubits = stage(
+      buildCubits(downloads: downloadsShowing(DownloadsState(models: rows))),
+      section: DashboardSection.models,
+      models: rows,
+    );
+    await pumpDashboard(tester, cubits, const Size(1280, 900));
+    final selected = find.byKey(const ValueKey('preset-gigaEdge'));
+    expect(tester.widget<ChoiceChip>(selected).selected, isTrue);
+    expect(find.textContaining('Рекомендуем'), findsOneWidget);
+    verifyNever(() => cubits.downloads.add(any()));
+    await tester.tap(find.byKey(const ValueKey('applyPreset')));
+    verify(() => cubits.downloads.add(const PresetRequested(DubbingPreset.gigaEdge))).called(1);
+  });
+
+  testWidgets('можно выбрать CPU до установки рекомендуемого набора', (tester) async {
+    final rows = catalogue(installed: false);
+    final cubits = stage(
+      buildCubits(downloads: downloadsShowing(DownloadsState(models: rows))),
+      section: DashboardSection.models,
+      models: rows,
+    );
+    await pumpDashboard(tester, cubits, const Size(1280, 900));
+    expect(find.textContaining('CUDA недоступна'), findsOneWidget);
+    final device = find.byKey(const ValueKey('presetDevice'));
+    await tester.tap(find.descendant(of: device, matching: find.text('CPU')));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Пакеты CUDA не нужны'), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('applyPreset')));
+    verify(
+      () => cubits.downloads.add(
+        const PresetRequested(DubbingPreset.gigaEdge, device: ComputeDevice.cpu),
+      ),
+    ).called(1);
+  });
+
+  testWidgets('выбор набора для персонажей отправляет одну команду', (tester) async {
+    final rows = [for (final model in modelCatalog) ModelInstallState(model: model)];
+    final cubits = stage(
+      buildCubits(downloads: downloadsShowing(DownloadsState(models: rows))),
+      section: DashboardSection.models,
+      models: rows,
+    );
+    await pumpDashboard(tester, cubits, const Size(1280, 900));
+    await tester.tap(find.byKey(const ValueKey('preset-lora')));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Обучите LoRA'), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('applyPreset')));
+    verify(() => cubits.downloads.add(const PresetRequested(DubbingPreset.lora))).called(1);
+  });
+
   group('stopping a download from the interface', () {
     Future<StagedDashboard> pumpDownloading(
       WidgetTester tester, {
@@ -220,6 +293,7 @@ void main() {
         models: rows,
       );
       await pumpDashboard(tester, cubits, const Size(1280, 900));
+      await tester.ensureVisible(find.byKey(const ValueKey('whisperBar-whisper-small')));
       await tester.pumpAndSettle();
       return cubits;
     }
@@ -347,6 +421,52 @@ void main() {
           .color!;
       expect(barColour(whisperModelId), LoreDubPalette.graphite);
       expect(barColour('whisper-small'), LoreDubPalette.panel);
+    });
+
+    testWidgets('выбор GigaAM-v4 на графике сохраняет английский и русский', (tester) async {
+      final cubits = await pumpModels(tester, settings: const AppSettings(targetLanguage: 'en'));
+      final bar = find.byKey(const ValueKey('whisperBar-$gigaAmModelId'));
+      expect(find.descendant(of: bar, matching: find.text('GigaAM-v4')), findsOneWidget);
+      expect(tester.getCenter(bar).dx, greaterThan(tester.getCenter(find.text('base')).dx));
+      expect(tester.getCenter(bar).dx, lessThan(tester.getCenter(find.text('small')).dx));
+      await tester.tap(bar);
+      await tester.pumpAndSettle();
+      expect(cubits.selection.recognition?.model.id, gigaAmModelId);
+      final settings = await SettingsService().load();
+      expect(settings.usesGigaAm, isTrue);
+      expect(settings.detectSourceLanguage, isFalse);
+      expect(settings.sourceLanguage, 'en');
+      expect(settings.targetLanguage, 'ru');
+    });
+
+    testWidgets('нажатие на отсутствующую GigaAM-v4 запускает загрузку с графика', (tester) async {
+      final cubits = stage(
+        buildCubits(
+          downloads: downloadsShowing(DownloadsState(models: catalogue(installed: false))),
+        ),
+        section: DashboardSection.models,
+        models: catalogue(installed: false),
+      );
+      await pumpDashboard(tester, cubits, const Size(1280, 1000));
+      await tester.tap(find.byKey(const ValueKey('whisperBar-$gigaAmModelId')));
+      await tester.pumpAndSettle();
+      final event =
+          verify(() => cubits.downloads.add(captureAny())).captured.single as ModelInstallAsked;
+      expect(event.install.model.id, gigaAmModelId);
+    });
+
+    testWidgets('в узком окне GigaAM-v4 находится в разделе распознавания', (tester) async {
+      final cubits = stage(buildCubits(), section: DashboardSection.models, models: catalogue());
+      await pumpDashboard(tester, cubits, const Size(820, 1000));
+      final card = find.byKey(const ValueKey('model-$gigaAmModelId'));
+      await tester.scrollUntilVisible(card, 250, scrollable: modelsScroller());
+      expect(card, findsOneWidget);
+      await tester.scrollUntilVisible(
+        find.byKey(const ValueKey('model-$omniVoiceModelId')),
+        400,
+        scrollable: modelsScroller(),
+      );
+      expect(card, findsNothing);
     });
 
     testWidgets('draws every bar to the size of its download', (tester) async {

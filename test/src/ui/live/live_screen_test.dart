@@ -199,8 +199,23 @@ void main() {
     expect(find.text('Whisper → English → Marian → Русский → Vosk'), findsOneWidget);
   });
 
-  testWidgets('names the original language instead of detecting it', (tester) async {
+  testWidgets('при первом запуске эфир показывает GigaAM, Marian и GigaEdge', (tester) async {
     await pumpLoreDub(tester, const Size(1280, 720));
+    await tester.pumpAndSettle();
+    expect(find.text('GigaAM-v4 → Marian → GigaEdge TTS'), findsOneWidget);
+    final language = tester.widget<DropdownButtonFormField<String>>(
+      find.byKey(const ValueKey('sourceLanguage')),
+    );
+    expect(language.initialValue, 'en');
+    expect(language.onChanged, isNull);
+  });
+
+  testWidgets('names the original language instead of detecting it', (tester) async {
+    await pumpLoreDub(
+      tester,
+      const Size(1280, 720),
+      preferences: const {'whisperModel': 'whisper-small', 'detectSourceLanguage': true},
+    );
 
     final dropdown = find.byKey(const ValueKey('sourceLanguage'));
     expect(find.text('Определять язык'), findsOneWidget);

@@ -178,7 +178,7 @@ HRESULT ActivateLoopbackClient(uint32_t process_id, bool exclude_process_tree,
 // session torn down -- answers every call with from then on. Passed over,
 // the capture went on "listening" to nothing, and the player heard the
 // dubbing go quiet with nothing to say why.
-HRESULT DrainPackets(IAudioCaptureClient* capture, capture::PhraseSegmenter& segmenter,
+HRESULT DrainPackets(IAudioCaptureClient* capture, capture::PhraseSegmenter* segmenter,
                      const std::atomic<double>& attenuation) {
   HRESULT result = S_OK;
   UINT32 packet_frames = 0;
@@ -187,6 +187,10 @@ HRESULT DrainPackets(IAudioCaptureClient* capture, capture::PhraseSegmenter& seg
     DWORD flags = 0;
     UINT32 frames = 0;
     if (FAILED(result = capture->GetBuffer(&bytes, &frames, &flags, nullptr, nullptr))) break;
+    if (!segmenter) {
+      capture->ReleaseBuffer(frames);
+      continue;
+    }
     const auto* input = reinterpret_cast<const int16_t*>(bytes);
     // A packet Windows marks as silent is a run of zeroes the audio engine
     // did not bother to write out.
@@ -195,7 +199,7 @@ HRESULT DrainPackets(IAudioCaptureClient* capture, capture::PhraseSegmenter& seg
     // game's own sound times whatever it has been turned down to.
     const bool voiced = capture::PacketRms(input, frames, silent) >=
                         capture::kSpeechRms * attenuation.load(std::memory_order_relaxed);
-    segmenter.Feed(input, frames, silent, voiced, capture::Clock::now());
+    segmenter->Feed(input, frames, silent, voiced, capture::Clock::now());
     capture->ReleaseBuffer(frames);
   }
   return result;
@@ -276,17 +280,23 @@ void ProcessLoopbackCapture::CaptureThread(uint32_t process_id, bool exclude_pro
     // At most 100 ms, so letting go of a held take lands the recording
     // promptly and a phrase ends on the clock when no packets come at all.
     WaitForSingleObject(sample_ready.get(), 100);
-    const HRESULT failure = DrainPackets(capture.Get(), segmenter, attenuation_);
+    // На паузе освобождаем пакеты Windows без записи и накопления начала фразы.
+    if (discard_phrase_.exchange(false)) {
+      segmenter = {};
+      startup_.Clear();
+    }
+    const HRESULT failure = DrainPackets(capture.Get(), paused_ ? nullptr : &segmenter, attenuation_);
     if (FAILED(failure)) {
       on_error(WindowsError(failure));
       break;
     }
+    if (paused_ || discard_phrase_) continue;
     const bool holding = holding_.load(std::memory_order_relaxed);
     if (holding) held_samples_.store(segmenter.Gathered(), std::memory_order_relaxed);
-    if (auto phrase = segmenter.Finish(holding, capture::Clock::now())) {
+    startup_.Feed(segmenter.Finish(holding, capture::Clock::now()), [&](auto phrase) {
       const std::wstring filename = SegmentPath(output_directory, ++sequence);
-      if (WriteWave(filename, std::move(*phrase))) on_segment(encoding::Utf8(filename));
-    }
+      if (WriteWave(filename, std::move(phrase))) on_segment(encoding::Utf8(filename));
+    });
   }
   client->Stop();
 }

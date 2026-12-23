@@ -45,7 +45,10 @@ class ComputeRuntimesSection extends StatelessWidget {
   /// Whether a stage on the card runs on runtime [id] right now.
   bool _inUse(String id) => stages.any(
     (stage) =>
-        requiredRuntimeId(stage, pipeline.backendFor(stage, settings, downloads.availability)) ==
+        requiredRuntimeId(
+          settings.runtimeStage(stage),
+          pipeline.backendFor(stage, settings, downloads.availability),
+        ) ==
         id,
   );
 

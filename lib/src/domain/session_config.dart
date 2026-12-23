@@ -204,6 +204,7 @@ class CapturePlan {
     required this.mode,
     required this.processId,
     this.audioSource = AudioCaptureSource.process,
+    this.startPaused = false,
     this.wholeScreen = false,
     this.region = OcrRegion.standard,
     this.ocrLanguage = 'en',
@@ -215,6 +216,7 @@ class CapturePlan {
   /// of, and what is turned down. Zero where there is none.
   final int processId;
   final AudioCaptureSource audioSource;
+  final bool startPaused;
 
   /// The frame is a share of the whole virtual screen rather than of the
   /// game's window.
@@ -230,6 +232,7 @@ class CapturePlan {
     mode: mode,
     processId: processId,
     audioSource: audioSource,
+    startPaused: startPaused,
     wholeScreen: wholeScreen,
     region: value,
     ocrLanguage: ocrLanguage,
@@ -241,6 +244,7 @@ class CapturePlan {
     'processId': processId,
     'captureMode': mode.name,
     'audioSource': audioSource.name,
+    if (startPaused) 'startPaused': 1,
     'ocrSource': wholeScreen ? 'screen' : 'process',
     'ocrRegionLeft': region.left,
     'ocrRegionTop': region.top,

@@ -36,6 +36,8 @@ import 'package:lore_dub/src/data/services/settings_service.dart';
 import 'package:lore_dub/src/data/services/update_service.dart';
 import 'package:lore_dub/src/domain/app_release.dart';
 import 'package:lore_dub/src/domain/app_settings.dart';
+import 'package:lore_dub/src/domain/dubbing_preset.dart';
+import 'package:lore_dub/src/domain/compute_device.dart';
 import 'package:lore_dub/src/domain/character.dart';
 import 'package:lore_dub/src/domain/game_process.dart';
 import 'package:lore_dub/src/domain/glossary.dart';
@@ -389,10 +391,15 @@ void main() {
     );
     cubits.stageSection(section, liveView, screenView);
     cubits.stageUpdates(const UpdateState(currentVersion: '0.15.0'));
+    final showRecommended =
+        section == DashboardSection.models ||
+        liveView == LiveView.scheme ||
+        screenView == ScreenView.scheme;
+    final configured = showRecommended ? DubbingPreset.recommended.apply(settings) : settings;
     cubits.settingsRepository.seed(
-      settings.copyWith(
+      configured.copyWith(
         interfaceLanguage: language,
-        whisperModel: 'whisper-small',
+        whisperModel: showRecommended ? configured.whisperModel : 'whisper-small',
         targetLanguage: 'ru',
         sourceLanguage: 'en',
         detectSourceLanguage: false,
@@ -400,7 +407,24 @@ void main() {
         voiceBank: true,
       ),
     );
-    cubits.stageInstalled(models: catalogue(language));
+    cubits.stageInstalled(
+      availability: showRecommended
+          ? const ComputeAvailability(
+              adapters: [GraphicsAdapter(name: 'NVIDIA', vendor: GraphicsVendor.nvidia)],
+              cudaDriver: true,
+              installedRuntimes: {'torch-cuda'},
+            )
+          : const ComputeAvailability(),
+      models: showRecommended
+          ? [
+              for (final model in modelCatalog)
+                ModelInstallState(
+                  model: model,
+                  installed: DubbingPreset.recommended.packages.contains(model.id),
+                ),
+            ]
+          : catalogue(language),
+    );
     cubits.stageSession(
       SessionState(
         status: status,

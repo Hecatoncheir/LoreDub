@@ -23,18 +23,25 @@ class EmptyTranscript extends StatelessWidget {
   /// the same card, fed by Windows OCR instead of whisper.
   final bool fromScreen;
 
+  String _russianPipeline({required bool translate}) {
+    final recognition = settings.usesGigaAm ? 'GigaAM-v4' : 'Whisper';
+    final translator = settings.usesGigaChat ? 'GigaChat' : 'Marian';
+    return [
+      fromScreen ? 'Windows OCR' : recognition,
+      if (translate) translator,
+      settings.usesGigaEdge ? 'GigaEdge TTS' : 'Vosk',
+    ].join(' → ');
+  }
+
   /// The chain the lines will come down, in a line.
   String _summary(AppLocalizations l10n) {
     // Whisper hands English over whatever the game speaks; the screen is
     // read in the language it is written in.
     final read = fromScreen ? settings.textLanguage : untranslatedDubbingLanguage;
     final heard = settings.targetLanguage;
-    if (read != heard && settings.usesGigaChat) {
-      final recognition = settings.usesGigaAm ? 'GigaAM-v4' : 'Whisper';
-      final source = fromScreen ? 'Windows OCR' : recognition;
-      return '$source → GigaChat → Vosk';
+    if (settings.usesGigaEdge || settings.usesGigaChat || (!fromScreen && settings.usesGigaAm)) {
+      return _russianPipeline(translate: read != heard);
     }
-    if (!fromScreen && settings.usesGigaAm) return 'GigaAM-v4 → Marian → Vosk';
     // Where nothing is translated there is no Marian in the line at all, and
     // naming it would describe a stage that is not loaded.
     return switch ((fromScreen, read == heard, read == untranslatedDubbingLanguage)) {

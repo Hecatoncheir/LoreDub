@@ -12,6 +12,8 @@ import '../../../data/repositories/model_repository.dart';
 import '../../../data/repositories/runtime_repository.dart';
 import '../../../domain/compute_device.dart';
 import '../../../domain/download_control.dart';
+import '../../../domain/dubbing_preset.dart';
+import '../../../domain/session_coordinator.dart';
 import '../../../domain/model_package.dart';
 import '../../../domain/package_download.dart';
 import '../../../domain/progress_ticker.dart';
@@ -38,12 +40,14 @@ class DownloadsBloc extends Bloc<DownloadsEvent, DownloadsState> {
     this._runtimeRepository,
     this._installed,
     this._settings,
-    this._errors,
-  ) : super(const DownloadsState()) {
+    this._errors, {
+    this._sessions,
+  }) : super(const DownloadsState()) {
     // What is on disk is read and published once, for everyone; this
     // screen lays its own rows over it, with the progress of whatever is
     // arriving.
     on<_InstalledChanged>((event, emit) => _followInstalled(event.parts, emit));
+    on<PresetRequested>(_installPreset);
     on<ModelInstallAsked>((event, emit) => _installModel(event.install, emit));
     on<RuntimeInstallAsked>((event, emit) => _installRuntime(event.install, emit));
     on<ModelRemoved>((event, emit) => _removeModel(event.install, emit));
@@ -54,6 +58,7 @@ class DownloadsBloc extends Bloc<DownloadsEvent, DownloadsState> {
     _parts = _installed.changes.listen((parts) => add(_InstalledChanged(parts)));
   }
 
+  final SessionCoordinator? _sessions;
   final ModelRepository _modelRepository;
   final RuntimeRepository _runtimeRepository;
   final InstallRepository _installed;
@@ -89,6 +94,45 @@ class DownloadsBloc extends Bloc<DownloadsEvent, DownloadsState> {
         runtimeDirectoryPath: parts.runtimeDirectory,
       ),
     );
+  }
+
+  Future<void> _installPreset(PresetRequested event, Emitter<DownloadsState> emit) async {
+    if (state.presetStatus == PresetStatus.installing || _sessions?.dubbingRuns == true) return;
+    emit(state.copyWith(presetStatus: PresetStatus.installing, requestedPreset: event.preset));
+    try {
+      final status = await _preparePreset(event, emit);
+      if (!emit.isDone) emit(state.copyWith(presetStatus: status));
+    } catch (error) {
+      _errors.report(error);
+      if (!emit.isDone) emit(state.copyWith(presetStatus: PresetStatus.interrupted));
+    }
+  }
+
+  /// Пока не готовы все пакеты, настройки прежней схемы остаются на месте.
+  Future<PresetStatus> _preparePreset(PresetRequested event, Emitter<DownloadsState> emit) async {
+    final preset = event.preset;
+    if (!await _prepareRuntimes(event, emit)) return PresetStatus.interrupted;
+    for (final id in preset.packages) {
+      final row = _modelWithId(id);
+      if (row == null || row.arriving || emit.isDone) return PresetStatus.interrupted;
+      if (row.installed) continue;
+      await _installModel(row, emit);
+      if (_modelWithId(id)?.installed != true) return PresetStatus.interrupted;
+    }
+    if (!state.installedModelIds.containsAll(preset.packages)) return PresetStatus.interrupted;
+    if (_sessions?.dubbingRuns == true) return PresetStatus.inUse;
+    if (emit.isDone) return PresetStatus.interrupted;
+    await _settings.save(preset.apply(_settings.settings, device: event.device));
+    return PresetStatus.applied;
+  }
+
+  Future<bool> _prepareRuntimes(PresetRequested event, Emitter<DownloadsState> emit) async {
+    for (final row in state.presetRuntimes(event.preset, event.device)) {
+      if (row.arriving || emit.isDone) return false;
+      await _installRuntime(row, emit);
+      if (state.runtimeWithId(row.package.id)?.installed != true) return false;
+    }
+    return true;
   }
 
   Future<void> _installModel(ModelInstallState install, Emitter<DownloadsState> emit) => _download(

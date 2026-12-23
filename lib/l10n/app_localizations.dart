@@ -90,6 +90,138 @@ abstract class AppLocalizations {
   /// A list of this localizations delegate's supported locales.
   static const List<Locale> supportedLocales = <Locale>[Locale('en'), Locale('ru')];
 
+  /// No description provided for @presetTitle.
+  ///
+  /// In ru, this message translates to:
+  /// **'Готовые наборы · Английский → Русский'**
+  String get presetTitle;
+
+  /// No description provided for @presetCpuNote.
+  ///
+  /// In ru, this message translates to:
+  /// **'Все этапы набора работают на процессоре. Пакеты CUDA не нужны.'**
+  String get presetCpuNote;
+
+  /// No description provided for @presetNoGpu.
+  ///
+  /// In ru, this message translates to:
+  /// **'CUDA недоступна. Этот набор будет работать на CPU.'**
+  String get presetNoGpu;
+
+  /// No description provided for @presetVulkanNote.
+  ///
+  /// In ru, this message translates to:
+  /// **'Whisper использует Vulkan. Остальные этапы работают на CPU.'**
+  String get presetVulkanNote;
+
+  /// No description provided for @presetNote.
+  ///
+  /// In ru, this message translates to:
+  /// **'На NVIDIA будет использоваться CUDA. Недостающие компоненты ускорения входят в размер загрузки.'**
+  String get presetNote;
+
+  /// No description provided for @presetGigaEdge.
+  ///
+  /// In ru, this message translates to:
+  /// **'GigaEdge + WeSpeaker · Рекомендуем'**
+  String get presetGigaEdge;
+
+  /// No description provided for @presetFast.
+  ///
+  /// In ru, this message translates to:
+  /// **'Скорость'**
+  String get presetFast;
+
+  /// No description provided for @presetAccurate.
+  ///
+  /// In ru, this message translates to:
+  /// **'Качество распознавания'**
+  String get presetAccurate;
+
+  /// No description provided for @presetCharacters.
+  ///
+  /// In ru, this message translates to:
+  /// **'Тембры персонажей'**
+  String get presetCharacters;
+
+  /// No description provided for @presetLora.
+  ///
+  /// In ru, this message translates to:
+  /// **'Персонажи с LoRA'**
+  String get presetLora;
+
+  /// No description provided for @presetFastNote.
+  ///
+  /// In ru, this message translates to:
+  /// **'Быстрые диалоги без переноса тембра. GigaAM-v4 → Marian → Vosk.'**
+  String get presetFastNote;
+
+  /// No description provided for @presetAccurateNote.
+  ///
+  /// In ru, this message translates to:
+  /// **'Для сложной речи. Whisper Small → Marian → Vosk. Распознавание займёт больше времени.'**
+  String get presetAccurateNote;
+
+  /// No description provided for @presetCharactersNote.
+  ///
+  /// In ru, this message translates to:
+  /// **'GigaAM-v4 → Marian → Vosk и OpenVoice. Узнаёт персонажей и переносит тембр.'**
+  String get presetCharactersNote;
+
+  /// No description provided for @presetLoraNote.
+  ///
+  /// In ru, this message translates to:
+  /// **'GigaAM-v4 → Marian → OmniVoice с LoRA. Для остальных голосов — Vosk и OpenVoice. Обучите LoRA на карточке персонажа. На CPU озвучка может отставать.'**
+  String get presetLoraNote;
+
+  /// No description provided for @presetApply.
+  ///
+  /// In ru, this message translates to:
+  /// **'Применить набор'**
+  String get presetApply;
+
+  /// No description provided for @presetDownload.
+  ///
+  /// In ru, this message translates to:
+  /// **'Скачать и применить'**
+  String get presetDownload;
+
+  /// No description provided for @presetApplied.
+  ///
+  /// In ru, this message translates to:
+  /// **'Набор применён'**
+  String get presetApplied;
+
+  /// No description provided for @presetInterrupted.
+  ///
+  /// In ru, this message translates to:
+  /// **'Установка не завершена. Проверьте загрузки ниже и повторите попытку.'**
+  String get presetInterrupted;
+
+  /// No description provided for @presetInUse.
+  ///
+  /// In ru, this message translates to:
+  /// **'Модели готовы. Остановите перевод и примените набор.'**
+  String get presetInUse;
+
+  /// No description provided for @presetInstalling.
+  ///
+  /// In ru, this message translates to:
+  /// **'Устанавливаем модели…'**
+  String get presetInstalling;
+
+  /// No description provided for @characterAdapterButton.
+  ///
+  /// In ru, this message translates to:
+  /// **'Выбрать голос или обучить LoRA'**
+  String get characterAdapterButton;
+
+  /// No description provided for @listenTrainingClip.
+  ///
+  /// In ru, this message translates to:
+  /// **'Прослушать реплику для обучения'**
+  String get listenTrainingClip;
+
   /// No description provided for @appTitle.
   ///
   /// In ru, this message translates to:
@@ -141,7 +273,7 @@ abstract class AppLocalizations {
   /// No description provided for @gigaAmNote.
   ///
   /// In ru, this message translates to:
-  /// **'Английская речь → русский перевод. Распознавание CTC INT8 на CPU. При выборе устанавливается эта пара языков.'**
+  /// **'GigaAM-v4 распознаёт английскую речь. Выбор модели задаёт перевод с английского на русский.'**
   String get gigaAmNote;
 
   /// No description provided for @omniVoiceNote.
@@ -1410,6 +1542,42 @@ abstract class AppLocalizations {
   /// **'Работают, пока идёт «Эфир» или «Экран», даже когда на экране игра; назначенное сочетание тогда до игры не доходит. Клавиши выделения и рамки держат нажатыми, пока обводят область мышью.'**
   String get hotkeysNote;
 
+  /// No description provided for @startPaused.
+  ///
+  /// In ru, this message translates to:
+  /// **'Запускать «Эфир» на паузе'**
+  String get startPaused;
+
+  /// No description provided for @startPausedNote.
+  ///
+  /// In ru, this message translates to:
+  /// **'Если включено, модели загрузятся заранее, а перевод начнётся по кнопке «Продолжить» или горячей клавише. На паузе речь не записывается.'**
+  String get startPausedNote;
+
+  /// No description provided for @hotkeyTogglePause.
+  ///
+  /// In ru, this message translates to:
+  /// **'Пауза / продолжить'**
+  String get hotkeyTogglePause;
+
+  /// No description provided for @configurePauseKey.
+  ///
+  /// In ru, this message translates to:
+  /// **'Настроить клавишу в игре'**
+  String get configurePauseKey;
+
+  /// No description provided for @linuxPauseNote.
+  ///
+  /// In ru, this message translates to:
+  /// **'Выберите в системном окне сочетание для паузы и продолжения перевода. Оно действует в «Эфире».'**
+  String get linuxPauseNote;
+
+  /// No description provided for @pauseKeyUnavailable.
+  ///
+  /// In ru, this message translates to:
+  /// **'Не удалось настроить горячую клавишу в Linux. Управлять паузой можно в «Эфире», на схеме или в настройках.'**
+  String get pauseKeyUnavailable;
+
   /// No description provided for @hotkeyPause.
   ///
   /// In ru, this message translates to:
@@ -1419,7 +1587,7 @@ abstract class AppLocalizations {
   /// No description provided for @hotkeyResume.
   ///
   /// In ru, this message translates to:
-  /// **'Восстановление'**
+  /// **'Продолжить'**
   String get hotkeyResume;
 
   /// No description provided for @hotkeySnapshot.
@@ -1713,7 +1881,7 @@ abstract class AppLocalizations {
   /// No description provided for @sectionRecognitionNote.
   ///
   /// In ru, this message translates to:
-  /// **'Whisper переводит речь любого языка в английский текст. Нужна одна модель — чем больше, тем точнее и медленнее.'**
+  /// **'Выберите одну модель. GigaAM-v4 распознаёт английскую речь. Для перевода текста на русский выберите Marian или GigaChat.'**
   String get sectionRecognitionNote;
 
   /// No description provided for @sectionLanguages.
@@ -1725,8 +1893,14 @@ abstract class AppLocalizations {
   /// No description provided for @sectionLanguagesNote.
   ///
   /// In ru, this message translates to:
-  /// **'Переводчик и голос скачиваются и удаляются вместе. Английскому переводчик не нужен: whisper и так отдаёт английский, что бы ни говорила игра. Остальные языки ушли вместе с голосами, лицензия которых запрещала коммерческое использование.'**
+  /// **'Выберите синтезатор русской речи. Для переноса тембра в GigaEdge нужны OpenVoice и запись на карточке персонажа.'**
   String get sectionLanguagesNote;
+
+  /// No description provided for @presetGigaEdgeNote.
+  ///
+  /// In ru, this message translates to:
+  /// **'GigaAM-v4 → Marian → GigaEdge TTS. WeSpeaker узнаёт персонажа по записи на карточке. OpenVoice переносит его тембр. При сомнении звучит обычный голос GigaEdge.'**
+  String get presetGigaEdgeNote;
 
   /// No description provided for @modelPartTranslation.
   ///
@@ -3021,7 +3195,7 @@ abstract class AppLocalizations {
   /// No description provided for @runtimeServesTorch.
   ///
   /// In ru, this message translates to:
-  /// **'перевод, озвучка и OpenVoice'**
+  /// **'GigaAM, перевод, озвучка, WeSpeaker и OpenVoice'**
   String get runtimeServesTorch;
 
   /// No description provided for @runtimeHintInUse.
@@ -3075,7 +3249,7 @@ abstract class AppLocalizations {
   /// No description provided for @computeSpeechNote.
   ///
   /// In ru, this message translates to:
-  /// **'Vosk на видеокарте быстрее только на повторах: фраза, уже звучавшая, читается за 0,3 с, а каждая реплика новой длины — около 1,9 с, потому что cuDNN заново строит план свёртки. На процессоре реплика занимает 0,4–1,3 с. Для видеокарты нужен тот же CUDA-рантайм, что и для перевода.'**
+  /// **'Готовность CUDA зависит от драйвера и пакетов ускорения. На схеме во время работы показано устройство каждого этапа. Vulkan поддерживается только в Whisper.'**
   String get computeSpeechNote;
 
   /// No description provided for @failureRuntimeIncomplete.

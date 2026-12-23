@@ -4,6 +4,7 @@
 /// What a combination is bound to, named as the native side names it in its
 /// `hotkey` and `hotkeyTaken` events.
 enum HotkeyAction {
+  togglePause,
   pause,
   resume,
   snapshot,
@@ -31,6 +32,7 @@ class Hotkey {
 
   /// What a fresh installation offers: letters named for the action, behind
   /// two modifiers no game reserves for anything much.
+  static const defaultTogglePause = Hotkey(keyCode: 0x20, label: 'Space', control: true, alt: true);
   static const defaultPause = Hotkey(keyCode: 0x50, label: 'P', control: true, alt: true);
   static const defaultResume = Hotkey(keyCode: 0x52, label: 'R', control: true, alt: true);
 

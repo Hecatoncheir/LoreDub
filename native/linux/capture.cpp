@@ -6,8 +6,11 @@
 #include "flat_json.h"
 #include "lore_dub_native.h"
 #include "phrase_segmenter.h"
+#include "startup_audio.h"
 #include "wave_file.h"
 
+#include <filesystem>
+#include <fstream>
 #include <mutex>
 #include <thread>
 
@@ -15,6 +18,7 @@ namespace {
 using namespace capture;
 std::mutex recording;
 PhraseSegmenter phrases;
+StartupAudio startup;
 bool held = false;
 bool paused = false;
 std::string directory;
@@ -33,15 +37,17 @@ struct CaptureReader {
 };
 CaptureReader reader;
 
-void Finish() {
-  auto samples = phrases.Finish(held, Clock::now());
-  if (!samples) return;
+void Save(StartupAudio::Audio samples) {
   const auto file = directory + "/segment-" + std::to_string(++serial) + ".wav";
-  if (wave_file::WriteMono(file, std::move(*samples), kSampleRate)) {
+  if (wave_file::WriteMono(file, std::move(samples), kSampleRate)) {
     EventJson("audioSegment").Text("path", file).Push();
   } else {
     PushError("Не удалось записать звуковой фрагмент");
   }
+}
+
+void Finish() {
+  startup.Feed(phrases.Finish(held, Clock::now()), Save);
 }
 
 bool Read(pa_stream* stream, bool system) {
@@ -49,6 +55,10 @@ bool Read(pa_stream* stream, bool system) {
   const void* data = nullptr;
   size_t bytes = 0;
   if (pa_stream_peek(stream, &data, &bytes) < 0) return false;
+  if (paused) {
+    if (bytes != 0) pa_stream_drop(stream);
+    return true;
+  }
   if (bytes != 0) {
     // При записи общего выхода пропускаем собственную озвучку.
     const bool silent = !data || (system && audio::playing > 0);
@@ -56,7 +66,7 @@ bool Read(pa_stream* stream, bool system) {
     const size_t count = bytes / sizeof(int16_t);
     const double threshold = kSpeechRms * audio::gain.load();
     const bool voiced = PacketRms(samples, count, silent) >= threshold;
-    if (!paused) phrases.Feed(samples, count, silent, voiced, Clock::now());
+    phrases.Feed(samples, count, silent, voiced, Clock::now());
     pa_stream_drop(stream);
   }
   Finish();
@@ -86,16 +96,21 @@ int32_t ld_start(const char* json) {
   auto pulse = std::make_unique<audio::Pulse>();
   if (!pulse->Connect()) return -6;
   if (!pulse->Monitor(system ? 0 : pid)) return system ? -6 : -14;
-  paused = held = false;
+  paused = config.Unsigned("startPaused") != 0;
+  held = false;
+  startup.Reset(config.Unsigned("bufferUntilReady") != 0);
   phrases = {};
   reader.stopped = false;
   reader.thread = std::thread(Capture, std::move(pulse), system);
-  EventJson("state").Text("state", "listening").Push();
+  EventJson("state").Text("state", paused ? "paused" : "listening").Push();
   return 0;
 }
 
+void ld_capture_ready() { startup.Ready(); }
+
 int32_t ld_stop() {
   reader.Stop();
+  startup.Clear();
   ld_stop_wave();
   ld_restore_process_volumes();
   EventJson("state").Text("state", "idle").Push();
@@ -114,6 +129,7 @@ int32_t ld_hold_take(int32_t holding) {
 int32_t ld_set_paused(int32_t value) {
   std::lock_guard lock(recording);
   paused = value != 0;
+  if (paused) startup.Clear();
   phrases = {};
   return 0;
 }
@@ -129,7 +145,22 @@ int32_t ld_list_monitors_json(char* output, int32_t capacity) {
 }
 
 int32_t ld_probe_graphics_json(char* output, int32_t capacity) {
-  return WriteString(R"({"adapters":[],"cudaDriver":false,"vulkanLoader":false})", output, capacity);
+  // Драйвер публикует список устройств без создания контекста CUDA.
+  std::error_code error;
+  std::filesystem::directory_iterator devices("/proc/driver/nvidia/gpus", error);
+  std::string adapters;
+  for (; !error && devices != std::filesystem::directory_iterator{}; devices.increment(error)) {
+    std::ifstream info(devices->path() / "information");
+    std::string model;
+    if (!std::getline(info, model) || !model.starts_with("Model:")) continue;
+    const auto name = model.find_first_not_of(" \t", 6);
+    if (name == std::string::npos) continue;
+    if (!adapters.empty()) adapters += ",";
+    adapters += R"({"vendorId":4318,"name":")" + flat_json::Escape(model.substr(name)) + R"("})";
+  }
+  const std::string driver = adapters.empty() ? "false" : "true";
+  return WriteString(R"({"adapters":[)" + adapters + R"(],"cudaDriver":)" + driver +
+                     R"(,"vulkanLoader":false})", output, capacity);
 }
 
 const char* ld_error_message(int32_t code) {

@@ -51,6 +51,7 @@ String modelDescription(AppLocalizations l10n, ModelPackage model) => switch (mo
         : '${l10n.modelWhisperNote} ${l10n.modelWhisperTranscribeOnly}',
   ModelKind.translation => l10n.modelTranslationNote(formatPackageSize(l10n, model.downloadBytes)),
   // The Russian package ships several voices worth naming; the others do not.
+  ModelKind.speech when model.id == gigaEdgeModelId => l10n.presetGigaEdgeNote,
   ModelKind.speech =>
     model.id == speechModelFor('ru')?.id
         ? l10n.modelVoiceNoteRu

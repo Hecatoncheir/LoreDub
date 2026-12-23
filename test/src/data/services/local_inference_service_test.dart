@@ -39,6 +39,7 @@ void main() {
         'voices.py',
         'tone_converter.py',
         'onnx_speech.py',
+        'speech_parts.py',
         'vosk_voice.py',
         'kokoro_voice.py',
         'english_g2p.py',
@@ -195,9 +196,17 @@ void main() {
 
       final starting = startOn(service);
       await settle();
-      worker.say({'type': 'ready', 'device': 'cuda', 'speechDevice': 'cpu'});
+      worker.say({
+        'type': 'ready',
+        'recognitionDevice': 'cpu',
+        'device': 'cuda',
+        'speechDevice': 'cpu',
+        'converterDevice': 'cuda',
+      });
       await starting;
 
+      expect(service.recognitionBackend, ComputeBackend.cpu);
+      expect(service.voiceConversionBackend, ComputeBackend.cuda);
       expect(service.translationBackend, ComputeBackend.cuda);
       expect(service.speechBackend, ComputeBackend.cpu);
       await service.stop();
@@ -447,6 +456,20 @@ void main() {
       worker.say({'id': worker.lastRequestId, 'translated': 'Открой дверь.', 'wave': 'ru.wav'});
       expect((await result)!.wavePath, 'ru.wav');
       expect(whisperAsked, isEmpty);
+    });
+
+    test('после отмены распознанная речь не уходит на озвучку', () async {
+      final result = await answered(
+        () => service.processSegment(
+          wavePath: 'old.wav',
+          whisperModel: null,
+          threads: 2,
+          beforeSpeech: () async => false,
+        ),
+        {'text': 'Stop.'},
+      );
+      expect(result, isNull);
+      expect(worker.requests, hasLength(1));
     });
 
     test('GigaAM пропускает тишину', () async {

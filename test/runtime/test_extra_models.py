@@ -108,5 +108,12 @@ class ExtraModelsTest(unittest.TestCase):
             write_wave(output, np.zeros(480, dtype=np.float32), 24000)
             start.return_value.stdout.readline.return_value = '{"ok":true}'
             client = omni_client.OmniClient("weights", 2)
-            signal, rate = client.synthesize("Привет", "file", output)
+            adapter = Path(work) / "voice.safetensors"
+            adapter.touch()
+            signal, rate = client.synthesize("Привет", adapter, output)
+            client.synthesize("Привет", adapter, output)
+            self.assertEqual(start.return_value.stdin.write.call_count, 1)
+            adapter.write_bytes(b"new")
+            client.synthesize("Привет", adapter, output)
+            self.assertEqual(start.return_value.stdin.write.call_count, 2)
             self.assertEqual((len(signal), rate), (480, 24000))

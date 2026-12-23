@@ -66,13 +66,11 @@ class WhisperModelBar extends StatelessWidget {
                     if (state.progress case final progress?) DownloadFill(progress: progress),
                     Column(
                       children: [
-                        // Turbo only suits an English original, and that
-                        // should not wait for a tooltip to be found.
                         if (!state.model.translatesSpeech)
                           Padding(
                             padding: const EdgeInsets.fromLTRB(4, 8, 4, 0),
                             child: Text(
-                              l10n.whisperNoTranslation,
+                              state.model.isGigaAm ? 'EN → RU' : l10n.whisperNoTranslation,
                               textAlign: TextAlign.center,
                               style: TextStyle(
                                 fontFamily: LoreDubFonts.mono,

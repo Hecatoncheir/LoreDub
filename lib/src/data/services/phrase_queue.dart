@@ -28,13 +28,8 @@ class PendingPhrase {
   final String? heardWave;
 }
 
-/// Processes captured phrases one at a time, in the order they were spoken.
-///
-/// Recognition, translation and synthesis are serialized so a weak CPU is
-/// never asked to run two inferences at once. Nothing is dropped: a phrase
-/// that took long to dub still gets voiced. Keeping up with the game is a
-/// matter of the pipeline being fast enough, not of discarding speech, so
-/// playback deliberately happens outside this queue.
+/// Соблюдает порядок поступления реплик. В эфире следующая фраза может
+/// распознаваться, как только предыдущая передана на озвучку.
 class PhraseQueue {
   PhraseQueue({required this.process});
 

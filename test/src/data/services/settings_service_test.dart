@@ -6,6 +6,8 @@ import 'package:lore_dub/src/data/services/settings_service.dart';
 import 'package:lore_dub/src/domain/app_settings.dart';
 import 'package:lore_dub/src/domain/app_settings_json.dart';
 import 'package:lore_dub/src/domain/compute_device.dart';
+import 'package:lore_dub/src/domain/dubbing_preset.dart';
+import 'package:lore_dub/src/domain/model_package.dart';
 import 'package:lore_dub/src/domain/ocr_region.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -76,11 +78,11 @@ void main() {
     final service = SettingsService();
 
     final defaults = await service.load();
-    expect(defaults.detectSourceLanguage, isTrue);
-    expect(defaults.effectiveSourceLanguage, 'auto');
+    expect(defaults.detectSourceLanguage, isFalse);
+    expect(defaults.effectiveSourceLanguage, 'en');
 
     await service.save(
-      defaults.copyWith(detectSourceLanguage: false, sourceLanguage: 'ja'),
+      defaults.withRecognitionModel('whisper-small').copyWith(sourceLanguage: 'ja'),
     );
     final saved = await service.load();
 
@@ -121,12 +123,12 @@ void main() {
     expect(await screenOf({'screenLanguage': 'ru', 'targetLanguage': 'en'}), 'en');
   });
 
-  test('starts on automatic device selection with nothing pinned', () async {
+  test('на первом запуске рекомендуемый набор предпочитает GPU без переопределений', () async {
     SharedPreferences.setMockInitialValues({});
 
     final loaded = await SettingsService().load();
 
-    expect(loaded.computeDevice, ComputeDevice.auto);
+    expect(loaded.computeDevice, ComputeDevice.gpu);
     expect(loaded.backendOverride(ComputeStage.recognition), isNull);
     expect(loaded.backendOverride(ComputeStage.translation), isNull);
     expect(loaded.backendOverride(ComputeStage.speech), isNull);
@@ -200,10 +202,38 @@ void main() {
     expect(saved.voice, 'eugene');
   });
 
-  test('starts on the catalogue default recognition model', () async {
+  test('чистая установка запускается с рекомендуемой связкой без загрузки моделей', () async {
     SharedPreferences.setMockInitialValues({});
+    final fresh = await SettingsService().load();
+    expect(fresh.whisperModel, gigaAmModelId);
+    expect(fresh.targetLanguage, 'ru');
+    expect(fresh.translator, Translator.marian);
+    expect(fresh.usesGigaEdge, isTrue);
+    expect(fresh.voiceMode, VoiceMode.original);
+    expect(fresh.voiceBank, isTrue);
+    expect(fresh.startPaused, isTrue);
+    expect(fresh.pythonExecutable, isNotEmpty);
+    expect(fresh.cpuThreads, greaterThan(0));
+    expect(fresh.toJson(), DubbingPreset.gigaEdge.apply(fresh).toJson());
+    expect((await SharedPreferences.getInstance()).getKeys(), isEmpty);
+  });
 
-    expect((await SettingsService().load()).whisperModel, isEmpty);
+  test('старые настройки и сделанный вручную выбор важнее рекомендации', () async {
+    SharedPreferences.setMockInitialValues({
+      'settings': '{"whisperModel":"whisper-small","translator":"gigaChat","startPaused":false}',
+    });
+    final service = SettingsService();
+    final previous = await service.load();
+    expect(previous.whisperModel, 'whisper-small');
+    expect(previous.usesGigaChat, isTrue);
+    expect(previous.usesGigaEdge, isFalse);
+    expect(previous.startPaused, isFalse);
+    await service.save(DubbingPreset.fast.apply(previous));
+    final saved = await service.load();
+    expect(saved.usesGigaAm, isTrue);
+    expect(saved.usesGigaEdge, isFalse);
+    expect(saved.originalVoice, isFalse);
+    expect(saved.startPaused, isFalse);
   });
 
   test('remembers a recognition model chosen by hand', () async {
@@ -215,17 +245,17 @@ void main() {
     expect((await service.load()).whisperModel, 'whisper-small');
   });
 
-  test('starts without the original voice and remembers it once chosen', () async {
+  test('перенос тембра включён по умолчанию, его можно выключить', () async {
     SharedPreferences.setMockInitialValues({});
     final service = SettingsService();
 
-    expect((await service.load()).originalVoice, isFalse);
+    expect((await service.load()).originalVoice, isTrue);
 
-    await service.save(const AppSettings().withVoiceMode(VoiceMode.original));
+    await service.save((await service.load()).withVoiceMode(VoiceMode.automatic));
     final saved = await service.load();
 
-    expect(saved.originalVoice, isTrue);
-    expect(saved.voiceMode, VoiceMode.original);
+    expect(saved.originalVoice, isFalse);
+    expect(saved.voiceMode, VoiceMode.automatic);
     expect(saved.automaticVoice, isTrue, reason: 'the base voice still follows the speaker');
   });
 
@@ -252,6 +282,8 @@ void main() {
     final service = SettingsService();
 
     final fresh = await service.load();
+    expect(fresh.startPaused, isTrue);
+    expect(fresh.togglePauseHotkey, Hotkey.defaultTogglePause);
     expect(fresh.pauseHotkey, Hotkey.defaultPause);
     expect(fresh.resumeHotkey, Hotkey.defaultResume);
 
@@ -262,8 +294,22 @@ void main() {
     );
     final saved = await service.load();
 
+    expect(saved.togglePauseHotkey, Hotkey.defaultTogglePause);
     expect(saved.pauseHotkey?.display, 'Shift + F9');
     expect(saved.resumeHotkey, isNull, reason: 'a removed combination must not come back');
+  });
+
+  test('новая клавиша не вытесняет сочетание, назначенное до обновления', () {
+    final old = appSettingsFromJson(
+      {
+        'resumeHotkey': Hotkey.defaultTogglePause.encode(),
+      },
+      dubbingLanguages: ['ru'],
+      bundledPython: '',
+      defaultThreads: 4,
+    );
+    expect(old.togglePauseHotkey, isNull);
+    expect(old.resumeHotkey, Hotkey.defaultTogglePause);
   });
 
   test('remembers the key held to select an area, and its removal', () async {
@@ -399,6 +445,7 @@ void main() {
       originalVoice: true,
       voiceBank: false,
       overlapVoices: true,
+      startPaused: false,
       showFrameOverlay: true,
       screenVoices: true,
       computeDevice: ComputeDevice.gpu,

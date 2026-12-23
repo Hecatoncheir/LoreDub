@@ -34,7 +34,7 @@ class GameDucker {
   void begin(SessionConfig config) {
     _capture = config.capture;
     _lines = config.lines;
-    _duckSession();
+    if (_capture?.startPaused != true) _duckSession();
   }
 
   /// The dubbing started or stopped speaking, where the game is turned down

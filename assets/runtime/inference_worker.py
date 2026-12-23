@@ -7,6 +7,7 @@ import argparse
 import json
 import pathlib
 import sys
+from concurrent.futures import ThreadPoolExecutor
 
 import numpy as np
 
@@ -14,6 +15,8 @@ import numpy as np
 # file turns off putting the script's directory on the path, so it is put
 # there by hand, before the first of them is imported.
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+
+from gigaedge import GigaEdgeVoice, WeSpeaker
 
 from audio import (
     Heard,
@@ -23,7 +26,6 @@ from audio import (
     read_clip,
     request_speed,
     speaker_cuts,
-    write_wave,
 )
 from dubbing_text import (
     LATIN_RUN,
@@ -40,6 +42,7 @@ from protocol import (
     report_progress,
     use_utf8_streams,
 )
+from speech_parts import clauses, render
 from voices import (
     BANK_LIMIT,
     BANK_MATCH,
@@ -61,6 +64,7 @@ def parse_arguments(argv=None):
     parser = argparse.ArgumentParser()
     # Not needed by --embed-only, which loads the converter and nothing else.
     parser.add_argument("--gigaam-model", default="")
+    parser.add_argument("--recognition-device", default="cpu", choices=["cpu", "cuda"])
     parser.add_argument("--omni-model", default="")
     translators = parser.add_mutually_exclusive_group()
     translators.add_argument("--translation-model", default="")
@@ -151,13 +155,12 @@ class Models:
         if args.voice_converter:
             self._load_converter(args)
 
-    @staticmethod
-    def _recognizer(args):
+    def _recognizer(self, args):
         if not args.gigaam_model:
             return None
         from gigaam import GigaAM
 
-        return GigaAM(args.gigaam_model, args.threads)
+        return GigaAM(args.gigaam_model, args.threads, self._device(args.recognition_device).type)
 
     def _device(self, requested):
         cuda = requested == "cuda" and self.torch.cuda.is_available()
@@ -165,7 +168,7 @@ class Models:
 
     def _load_speech(self, args):
         report_progress(0.90, "speech")
-        self.tts = load_voice(args.tts_model, threads=args.threads, device=args.speech_device)
+        self.tts = load_voice(args.tts_model, threads=args.threads, device=self._device(args.speech_device).type)
         self.speech_device = self.torch.device(self.tts.device)
         self.voices = list(self.tts.speakers)
         if self.voices and self.speaker not in self.voices:
@@ -175,7 +178,13 @@ class Models:
         report_progress(0.95, "converter")
         from tone_converter import ToneConverter
 
-        self.converter = ToneConverter(args.voice_converter, self._device(args.converter_device))
+        device = self._device(args.converter_device)
+        try:
+            self.converter = ToneConverter(args.voice_converter, device)
+        except RuntimeError:
+            if device.type != "cuda":
+                raise
+            self.converter = ToneConverter(args.voice_converter, "cpu")
         if args.voice_bank:
             self.bank = VoiceBank(args.voice_bank)
 
@@ -221,6 +230,8 @@ class Models:
         claiming the GPU is in use."""
         device = "ollama" if isinstance(self.translator, GigaChat) else self.translation_device
         ready = {"type": "ready", "device": device}
+        if self.recognizer is not None:
+            ready["recognitionDevice"] = self.recognizer.device
         if self.speech_device is not None:
             ready["speechDevice"] = self.speech_device.type
         if self.converter is not None:
@@ -347,6 +358,9 @@ class Casting:
         self.speakers = self._bank if self._bank is not None else VoiceBank(None)
         # The player's own characters, recognized in whichever game they speak.
         self.cast = CharacterCast(args.characters)
+        self.matcher = None
+        if self._converter is not None and isinstance(models.tts, GigaEdgeVoice):
+            self.matcher = WeSpeaker(models.tts, args.characters, self.cast, self._converter.device.type)
         # Not a constant: a card may be cut from the mix and joined back to it
         # while the session runs, and the worker is told rather than restarted.
         self.as_heard = {name for name in args.as_heard.split(",") if name}
@@ -409,6 +423,9 @@ class Casting:
         # Half a second, and a voice in it: anything less could be anyone.
         if samples is None or len(samples) < rate // 2 or heard.pitch is None:
             return None, None, None
+        if self.matcher is not None:
+            index = self.matcher.identify(samples, rate)
+            return ("character", index, None) if index is not None else (None, None, None)
         fingerprint = self._converter.embed(samples, rate)
         # A character the player recorded answers before the game's own bank:
         # they named this voice, so it is theirs whichever game it speaks in.
@@ -473,6 +490,12 @@ class Casting:
     def timbre_for(self, fingerprint, kind, index):
         """The timbre to re-voice a line in: the character's kept one, or the
         fingerprint of the line itself."""
+        if self.matcher is not None:
+            # При сомнении нельзя переносить тембр предыдущего персонажа.
+            if kind != "character" or index is None:
+                return None
+            vector = self.cast.vector_of(index)
+            return self._torch.from_numpy(vector).reshape(1, -1, 1).to(self._converter.device)
         if fingerprint is None:
             return self._current_timbre
         self._current_timbre = fingerprint
@@ -609,7 +632,7 @@ class Session:
             timbre = timbre.to(device=self.models.converter.device, dtype=torch.float32)
         output = self.speak(
             str(sample.get("text", "")).strip(), chosen, timbre, request, f"preview-{request_id}.wav",
-            sample.get("adapter"),
+            pathlib.Path(sample["adapter"]) if sample.get("adapter") else None,
         )
         return {"id": request_id, "wave": str(output), "voice": chosen}
 
@@ -655,8 +678,11 @@ class Session:
         chosen = casting.voice_for(heard, kind, index)
         timbre = casting.timbre_for(fingerprint, kind, index) if self.args.revoice else None
         adapter = self._character_adapter(kind, index)
+        speaker = casting.speaker_key(heard_kind, heard_index)
+        if self.models.converter is None:
+            speaker = f"voice:{chosen}"
         output = self.speak(
-            translated, chosen, timbre, request, f"speech-{request_id}.wav", adapter
+            translated, chosen, timbre, request, f"speech-{request_id}.wav", adapter, speaker
         )
         if adapter:
             chosen = "OmniVoice"
@@ -693,21 +719,31 @@ class Session:
         path = adapter_path(self.args.characters, card["id"])
         return path if path.is_file() else None
 
-    def speak(self, text, voice, timbre, request, name, adapter=None):
+    def speak(self, text, voice, timbre, request, name, adapter=None, speaker=None):
         output = self.work / name
-        if adapter:
-            if not self.args.omni_model:
-                raise RuntimeError("Для LoRA установите OmniVoice и выберите русский язык озвучки")
-            if self.omni is None:
-                from omni_client import OmniClient
+        speed = request_speed(request, self.speed)
+        parts = clauses(text) if request.get("stream") else [text]
 
-                self.omni = OmniClient(self.args.omni_model, self.args.threads)
-            samples, rate = self.omni.synthesize(text, adapter, output)
-        else:
-            samples, rate = self._base_voice(text, voice, timbre)
-        samples = change_speed(samples, request_speed(request, self.speed), rate)
-        write_wave(output, samples, rate)
-        return output
+        def synthesize(part):
+            if adapter:
+                samples, rate = self._adapted(part, adapter, output)
+            else:
+                samples, rate = self._base_voice(part, voice, timbre)
+            return change_speed(samples, speed, rate), rate
+
+        def send(path):
+            reply({"type": "speechPart", "id": request["id"], "wave": path, "speaker": speaker})
+
+        return render(parts, synthesize, output, send)
+
+    def _adapted(self, text, adapter, output):
+        if not self.args.omni_model:
+            raise RuntimeError("Для LoRA установите OmniVoice и выберите русский язык озвучки")
+        if self.omni is None:
+            from omni_client import OmniClient
+
+            self.omni = OmniClient(self.args.omni_model, self.args.threads)
+        return self.omni.synthesize(text, adapter, output)
 
     def _base_voice(self, text, voice, timbre):
         """[text] read in [voice], over [timbre] where there is one, at the
@@ -745,12 +781,29 @@ HANDLERS = (
 )
 
 
+def answer_request(session, request):
+    try:
+        reply(session.answer(request))
+    except Exception as error:
+        reply({"id": request["id"], "error": str(error)})
+
+
 def main():
     use_utf8_streams()
     claim_protocol()
     session = Session(parse_arguments())
     reply(session.models.ready_line())
-    for raw_line in sys.stdin:
+    # GigaAM работает независимо. Прочие запросы меняют общие голоса и словарь.
+    try:
+        with ThreadPoolExecutor(max_workers=1) as speech:
+            serve(session, speech, sys.stdin)
+    finally:
+        if isinstance(session.models.tts, GigaEdgeVoice):
+            session.models.tts.close()
+
+
+def serve(session, speech, lines):
+    for raw_line in lines:
         # A malformed line must not take the worker down with it: the pipeline
         # would then look alive while every later phrase is lost.
         line = raw_line.strip().lstrip("﻿")
@@ -762,14 +815,19 @@ def main():
             # raised a TypeError nothing caught, which ended the worker.
             if not isinstance(request, dict):
                 raise ValueError(f"a request is an object, not {type(request).__name__}")
-            request_id = request["id"]
+            if "id" not in request:
+                raise KeyError("id")
         except (ValueError, KeyError) as error:
             reply({"type": "error", "message": f"malformed request: {error}"})
             continue
-        try:
-            reply(session.answer(request))
-        except Exception as error:
-            reply({"id": request_id, "error": str(error)})
+        # Поиск границ голосов на CPU читает веса OpenVoice без изменения банка.
+        # Если ждать его в очереди синтеза, распознавание не стартует параллельно.
+        if request.get("recognize") is not None or (
+            request.get("diarize") is not None and session.args.converter_device == "cpu"
+        ):
+            answer_request(session, request)
+        else:
+            speech.submit(answer_request, session, request)
 
 
 if __name__ == "__main__":

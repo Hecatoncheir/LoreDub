@@ -8,6 +8,8 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lore_dub/l10n/app_localizations.dart';
 import 'package:lore_dub/src/domain/app_settings.dart';
+import 'package:lore_dub/src/domain/compute_device.dart';
+import 'package:lore_dub/src/domain/dubbing_preset.dart';
 import 'package:lore_dub/src/domain/model_package.dart';
 import 'package:lore_dub/src/domain/pipeline_graph.dart';
 import 'package:lore_dub/src/ui/graph/canvas/pipeline_canvas.dart';
@@ -67,6 +69,30 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 400));
   }
+
+  testWidgets('на схеме экрана видны устройства перевода, чтения и определения персонажа', (
+    tester,
+  ) async {
+    final settings = DubbingPreset.recommended.apply(const AppSettings(screenVoices: true));
+    final cubits = await pumpScreen(tester, settings: settings);
+    cubits.stageInstalled(
+      models: packages(),
+      availability: const ComputeAvailability(
+        adapters: [GraphicsAdapter(name: 'NVIDIA', vendor: GraphicsVendor.nvidia)],
+        cudaDriver: true,
+        installedRuntimes: {'torch-cuda'},
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(onCanvas(find.text('Marian')), findsOneWidget);
+    expect(onCanvas(find.text('GigaEdge TTS')), findsOneWidget);
+    expect(onCanvas(find.text('WeSpeaker + OpenVoice')), findsOneWidget);
+    expect(onCanvas(find.text('CUDA')), findsNWidgets(3));
+    await cubits.settingsRepository.save(settings.withComputeDevice(ComputeDevice.cpu));
+    await tester.pumpAndSettle();
+    expect(onCanvas(find.text('CPU')), findsNWidgets(3));
+    expect(onCanvas(find.text('CUDA')), findsNothing);
+  });
 
   testWidgets('switches between the reading and its scheme by the page\'s title', (tester) async {
     final cubits = await pumpScreen(tester, view: ScreenView.reading);
@@ -188,7 +214,10 @@ void main() {
     await open(tester, 'Реплики');
 
     expect(inPanel(find.text('Голос для чтения')), findsNothing);
-    expect(inPanel(find.byType(ChoiceChip)), findsNothing, reason: 'no mode to choose');
+    expect(inPanel(find.byKey(const ValueKey('russianSpeech-gigaEdge'))), findsOneWidget);
+    expect(inPanel(find.byKey(const ValueKey('russianSpeech-vosk'))), findsOneWidget);
+    expect(inPanel(find.text('Голос оригинала')), findsNothing);
+    expect(inPanel(find.text('Автоматически')), findsNothing);
     expect(inPanel(find.textContaining('Реплики с экрана читаются этим голосом')), findsOneWidget);
   });
 

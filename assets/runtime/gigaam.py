@@ -9,6 +9,7 @@ from pathlib import Path
 import numpy as np
 
 from audio import read_clip
+from onnx_speech import speech_session
 
 
 def mel_filters():
@@ -42,19 +43,13 @@ def decode(tokens, vocabulary):
 
 
 class GigaAM:
-    def __init__(self, path, threads):
-        import onnxruntime
-
+    def __init__(self, path, threads, device="cpu"):
         vocab = Path(path).with_name("v4_ctc_e2e_vocab.txt")
         self.vocabulary = {}
         for line in vocab.read_text(encoding="utf-8").splitlines():
             piece, index = line.rsplit(" ", 1)
             self.vocabulary[int(index)] = piece
-        options = onnxruntime.SessionOptions()
-        options.intra_op_num_threads = max(1, threads)
-        self.model = onnxruntime.InferenceSession(
-            str(path), options, providers=["CPUExecutionProvider"]
-        )
+        self.model, self.device = speech_session(path, threads, device)
 
     def recognize(self, path):
         samples, rate = read_clip(path)

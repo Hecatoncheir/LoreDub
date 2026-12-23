@@ -6,6 +6,7 @@ stdout, which nothing else is let write to."""
 
 import json
 import sys
+from threading import Lock
 
 
 def use_utf8_streams():
@@ -26,6 +27,7 @@ def use_utf8_streams():
 # library that prints -- a warning, a progress bar without a line ending --
 # lands among the diagnostics rather than inside the next reply.
 PROTOCOL = sys.stdout
+_OUTPUT_LOCK = Lock()
 
 
 def claim_protocol():
@@ -36,8 +38,9 @@ def claim_protocol():
 
 
 def reply(value):
-    PROTOCOL.write(json.dumps(value, ensure_ascii=False) + "\n")
-    PROTOCOL.flush()
+    with _OUTPUT_LOCK:
+        PROTOCOL.write(json.dumps(value, ensure_ascii=False) + "\n")
+        PROTOCOL.flush()
 
 
 def report_progress(value, stage):

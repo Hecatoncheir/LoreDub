@@ -15,6 +15,7 @@ import 'inspector_toggle.dart';
 import 'stage_device_picker.dart';
 import 'voice_glossary_note.dart';
 import 'voice_pace_fields.dart';
+import '../../settings/russian_speech_picker.dart';
 import 'voice_picker_field.dart';
 
 /// The voice node's panel: the voice mode, the voice picked by hand, the
@@ -37,6 +38,8 @@ class VoiceNodeFields extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
+        if (settings.targetLanguage == 'ru')
+          RussianSpeechPicker(settings: settings, running: locked),
         InspectorField(
           label: l10n.settingsVoice,
           child: InspectorChoices<VoiceMode>(
@@ -51,10 +54,17 @@ class VoiceNodeFields extends StatelessWidget {
           ),
         ),
         if (settings.voiceMode == VoiceMode.chosen) VoicePickerField(facts: facts),
+        StageDevicePicker(
+          stage: ComputeStage.speech,
+          label: l10n.computeStageSpeech,
+          facts: facts,
+          availability: availability,
+        ),
         VoicePaceFields(facts: facts),
         if (facts.selection.needsVoiceConverter)
           StageDevicePicker(
             stage: ComputeStage.voiceConversion,
+            label: settings.usesGigaEdge ? 'WeSpeaker + OpenVoice' : 'OpenVoice',
             facts: facts,
             availability: availability,
           ),

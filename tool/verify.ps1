@@ -19,7 +19,8 @@
 
 param(
   [string]$Base = "origin/main",
-  [switch]$SkipBuild
+  [switch]$SkipBuild,
+  [switch]$CheckInstaller
 )
 
 $ErrorActionPreference = "Stop"
@@ -88,6 +89,12 @@ Step "bloc lint" {
 }
 if (-not $SkipBuild) {
   Step "release build" { flutter build windows --release }
+  # -CheckInstaller требует Inno Setup и Vulkan SDK и запускает установку в тестовый каталог.
+  if ($CheckInstaller) {
+    Step "Windows setup" {
+      powershell -ExecutionPolicy Bypass -File scripts/build_setup.ps1 -UseExistingBuild -CheckInstaller
+    }
+  }
 }
 
 $Minutes = [math]::Round(((Get-Date) - $Started).TotalMinutes, 1)

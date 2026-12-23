@@ -4,37 +4,30 @@
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../../domain/model_selection.dart';
 import '../../domain/model_package.dart';
 import 'bloc/downloads_bloc.dart';
 import '../settings/bloc/settings_bloc.dart';
 import 'model_card.dart';
 
-/// The Whisper builds one card under another, for a window too narrow for
-/// their chart; the card of the build in use is marked.
+/// Карточки моделей с отметкой выбранного распознавателя.
 class RecognitionModelCards extends StatelessWidget {
   const RecognitionModelCards({
     super.key,
-    required this.selection,
+    required this.models,
     required this.downloads,
     required this.running,
-    this.optional = false,
+    this.selectedId,
   });
 
-  final ModelSelection selection;
+  final List<ModelInstallState> models;
   final DownloadsState downloads;
   final bool running;
-  final bool optional;
+  final String? selectedId;
 
   @override
   Widget build(BuildContext context) {
     final cubit = context.read<DownloadsBloc>();
     final settings = context.read<SettingsBloc>();
-    final models = [
-      for (final item in selection.recognitionModels)
-        if (item.model.isGigaAm == optional) item,
-      if (optional && selection.omniVoice != null) selection.omniVoice!,
-    ];
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -49,7 +42,7 @@ class RecognitionModelCards extends StatelessWidget {
             onCancel: () => cubit.add(DownloadCancelled(state.model.id)),
             stopping: downloads.isStopping(state.model.id),
             choosable: state.model.kind == ModelKind.recognition,
-            selected: state.model.id == selection.recognition?.model.id,
+            selected: state.model.id == selectedId,
             onSelect: running || !state.installed || state.model.kind != ModelKind.recognition
                 ? null
                 : () => settings.add(RecognitionModelChosen(state.model.id)),

@@ -62,6 +62,21 @@ void main() {
     ],
   );
 
+  test('для CUDA нужны библиотеки ONNX, а Vulkan определяется отдельно', () async {
+    final store = RuntimeStorageService(rootProvider: () async => root);
+    Future<Set<String>> detected() => store.installedRuntimeIds(runtimeDirectory: root.path);
+
+    await Directory(path.join(root.path, torchCudaRuntimeId, 'torch')).create(recursive: true);
+    expect(await detected(), isEmpty);
+
+    await Directory(path.join(root.path, torchCudaRuntimeId, 'onnxruntime')).create();
+    expect(await detected(), {torchCudaRuntimeId});
+
+    final cli = Platform.isLinux ? 'whisper-cli' : 'whisper-cli.exe';
+    await File(path.join(root.path, 'whisper-vulkan', cli)).create(recursive: true);
+    expect(await detected(), {torchCudaRuntimeId, 'whisper-vulkan'});
+  });
+
   test('unpacks an archive and lifts the binaries out of their subdirectory', () async {
     final bytes = nestedArchive();
     final package = packageFor(bytes);

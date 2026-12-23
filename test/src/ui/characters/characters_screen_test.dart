@@ -234,6 +234,28 @@ void main() {
       expect(find.byIcon(Icons.published_with_changes_rounded), findsNothing);
     });
 
+    testWidgets('кнопка LoRA открывает обучение с прослушиванием записи', (tester) async {
+      final cubits = stageCast(
+        cast: const CastState(loading: false, characters: [guard]),
+        capture: const VoiceCaptureState(clips: {'a1'}),
+      );
+      await pumpDashboard(tester, cubits, const Size(1280, 900));
+      await tester.tap(find.byKey(const ValueKey('trainLora-a1')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('listenTrainingClip')));
+      verify(() => cubits.voices.add(const ClipPlayed('a1'))).called(1);
+      final start = find.byKey(const ValueKey('startLoraTraining'));
+      expect(tester.widget<FilledButton>(start).onPressed, isNull);
+      await tester.enterText(find.byType(TextField).last, ' Open the gate. ');
+      await tester.pumpAndSettle();
+      await tester.tap(start);
+      verify(
+        () => cubits.voices.add(
+          const CharacterVoiceChosen('a1', lora: true, transcript: 'Open the gate.'),
+        ),
+      ).called(1);
+    });
+
     testWidgets('turns the play button into a stop while a clip sounds', (tester) async {
       final cubits = stageCast(
         cast: const CastState(loading: false, characters: [guard]),

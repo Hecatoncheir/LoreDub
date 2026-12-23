@@ -29,6 +29,7 @@ class ModelArtifact {
 enum ModelKind { recognition, translation, speech, voiceConversion, characterVoice }
 
 const gigaAmModelId = 'gigaam-v4-ctc';
+const gigaEdgeModelId = 'gigaedge-ru-wespeaker-1';
 const omniVoiceModelId = 'omnivoice';
 
 /// Whether a voice reads as a man or a woman.

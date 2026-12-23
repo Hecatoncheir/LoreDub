@@ -72,7 +72,12 @@ List<String> _modelArguments(WorkerPlan plan) {
   final translation = plan.models.translation ?? '';
   final speech = plan.models.speech ?? '';
   return [
-    if (plan.models.gigaAm case final model?) ...['--gigaam-model', model],
+    if (plan.models.gigaAm case final model?) ...[
+      '--gigaam-model',
+      model,
+      '--recognition-device',
+      _device(plan.backends.recognition),
+    ],
     if (plan.models.omniVoice case final directory?) ...['--omni-model', directory],
     if (plan.models.gigaChat) ...[
       '--ollama-model',
@@ -113,6 +118,7 @@ List<String> _extraPackages(WorkerPlan plan) => [
 /// on their own, and whichever does brings it in for all three.
 bool _wantsCudaTorch(WorkerPlan plan) {
   final backends = plan.backends;
+  if (plan.models.gigaAm != null && backends.recognition == ComputeBackend.cuda) return true;
   if (backends.translation == ComputeBackend.cuda) return true;
   final speech = plan.models.speech ?? '';
   if (speech.isNotEmpty && backends.speech == ComputeBackend.cuda) return true;
@@ -132,4 +138,34 @@ List<String> _converterArguments(WorkerPlan plan) {
     if (plan.characters case final characters?) ...['--characters', characters],
     if (plan.asHeard.isNotEmpty) ...['--as-heard', plan.asHeard.join(',')],
   ];
+}
+
+/// В Linux CUDA-библиотеки PyTorch находятся в соседних пакетах nvidia.
+/// Динамический загрузчик читает LD_LIBRARY_PATH до запуска Python.
+Map<String, String> cudaLibraryPath(List<String> arguments, Map<String, String> environment) {
+  final index = arguments.indexOf('--extra-packages');
+  if (index < 0 || index + 1 >= arguments.length) return const {};
+  final root = arguments[index + 1];
+  const libraries = [
+    'cublas',
+    'cuda_runtime',
+    'cuda_nvrtc',
+    'cudnn',
+    'curand',
+    'cufft',
+    'cusolver',
+    'cusparse',
+    'nvjitlink',
+    'nccl',
+    'nvtx',
+    'cuda_cupti',
+    'cufile',
+    'cusparselt',
+  ];
+  final paths = [
+    path.join(root, 'torch', 'lib'),
+    for (final name in libraries) path.join(root, 'nvidia', name, 'lib'),
+    if (environment['LD_LIBRARY_PATH'] case final current? when current.isNotEmpty) current,
+  ];
+  return {'LD_LIBRARY_PATH': paths.join(':')};
 }

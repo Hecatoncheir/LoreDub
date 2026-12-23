@@ -163,6 +163,33 @@ void main() {
       ),
     );
 
+    test('на паузе модели готовы, звук игры без изменений и нет перевода', () async {
+      await engine.start(
+        const LiveSessionConfig(
+          worker: worker,
+          capture: CapturePlan(mode: CaptureMode.audio, processId: 7, startPaused: true),
+          lines: LineRules(targetLanguage: 'ru', duckVolume: 0.3),
+        ),
+      );
+      expect(native.started.single['startPaused'], 1);
+      final before = segment('before.wav');
+      await say({'type': 'audioSegment', 'path': before.path});
+      await say({'type': 'snapshot', 'text': 'Silence'});
+      await _until(() => !before.existsSync());
+      expect(events.whereType<SessionStateChanged>().single.status, PipelineStatus.paused);
+      expect(native.volumes, isEmpty);
+      expect(inference.texts, isEmpty);
+      expect(inference.heard, isEmpty);
+      engine.setPaused(false);
+      final after = segment('after.wav');
+      await say({'type': 'audioSegment', 'path': after.path});
+      await _until(() => !after.existsSync());
+      expect(inference.heard, [after.path]);
+      expect(native.volumes, [(7, 0.3)]);
+      expect(native.paused, [false]);
+      expect(inference.loads, [WorkerLoad.full]);
+    });
+
     test('rests and wakes without being torn down, the game let up meanwhile', () async {
       await live();
       expect(native.volumes, [(7, 0.3)]);
@@ -212,7 +239,7 @@ void main() {
       await live();
 
       inference.onWorkerLost!(const LoreDubFailure(FailureCode.workerExitedSilently));
-      await _until(() => native.stops == 1);
+      await _until(() => native.stops == 1 && events.whereType<EngineFailed>().isNotEmpty);
 
       expect(events.whereType<EngineFailed>(), hasLength(1));
     });
@@ -221,6 +248,7 @@ void main() {
   group('the keys and the frame', () {
     test('register every combination, flat, as the library reads them', () {
       engine.setHotkeys(
+        togglePause: Hotkey.defaultTogglePause,
         pause: const Hotkey(keyCode: 0x50, label: 'P', control: true),
         snapshot: const Hotkey(keyCode: 0x53, label: 'S', alt: true),
         frameOf: 7,
@@ -228,6 +256,8 @@ void main() {
       );
 
       final keys = native.hotkeys.single;
+      expect(keys['togglePauseKey'], 0x20);
+      expect(keys['togglePauseModifiers'], 3);
       expect(keys['pauseKey'], 0x50);
       expect(keys['pauseModifiers'], isNonZero);
       expect(keys['snapshotKey'], 0x53);
@@ -380,10 +410,16 @@ class _Native extends Fake implements NativeBridge {
 
   void push(String event) => _events.add(event);
 
+  int readyCalls = 0;
+
+  @override
+  void captureReady() => readyCalls++;
+
   @override
   int start(String configJson) {
     started.add(jsonDecode(configJson) as Map<String, Object?>);
-    _events.add('{"type":"state","state":"listening"}');
+    final status = started.last['startPaused'] == 1 ? 'paused' : 'listening';
+    _events.add('{"type":"state","state":"$status"}');
     return 0;
   }
 
@@ -500,8 +536,28 @@ class _Worker extends Fake implements LocalInferenceService {
   Future<void> stop() async {}
 
   @override
+  String? get spokenLanguage => null;
+
+  @override
+  Future<InferenceResult?> processSegment({
+    Future<bool> Function()? beforeSpeech,
+    void Function(String, String?)? onPart,
+    required String wavePath,
+    required String? whisperModel,
+    required int threads,
+    bool translateSpeech = true,
+    double? speed,
+    bool translate = true,
+    bool roughRecognition = false,
+  }) async {
+    heard.add(wavePath);
+    return null;
+  }
+
+  @override
   Future<InferenceResult> processText(
     String english, {
+    void Function(String, String?)? onPart,
     String? originalWavePath,
     bool translate = true,
     double? speed,

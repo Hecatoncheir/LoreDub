@@ -59,8 +59,7 @@ class SessionBloc extends Bloc<SessionEvent, SessionState> {
       transformer: _ignoringDoubleClicks,
     );
     on<SessionStopped>((event, emit) => _stop(emit));
-    on<SessionPaused>(_onPaused);
-    on<SessionResumed>(_onResumed);
+    on<PauseCommand>(_onPauseCommand, transformer: sequential());
     on<EngineFollowed>(
       (event, emit) => _events ??= _session.events.listen((said) => add(_EngineSaid(said))),
     );
@@ -392,23 +391,20 @@ class SessionBloc extends Bloc<SessionEvent, SessionState> {
     _followFrameOverlay();
   }
 
-  /// Rests a listening session without tearing it down: the models stay
-  /// loaded, so resuming is instant rather than another minute of startup.
-  Future<void> _onPaused(SessionPaused event, Emitter<SessionState> emit) async {
-    if (state.status != PipelineStatus.listening || !state.liveRunning) return;
+  Future<void> _onPauseCommand(PauseCommand event, Emitter<SessionState> emit) async {
+    if (!state.liveUp) return;
+    final paused = state.status == PipelineStatus.paused;
+    final pause = switch (event) {
+      PauseToggled() => !paused,
+      SessionPaused() => true,
+      SessionResumed() => false,
+    };
+    if (paused == pause) return;
     try {
-      await _session.pause();
-      if (!isClosed) emit(state.copyWith(status: PipelineStatus.paused));
-    } catch (exception) {
-      _errors.report(exception);
-    }
-  }
-
-  Future<void> _onResumed(SessionResumed event, Emitter<SessionState> emit) async {
-    if (state.status != PipelineStatus.paused) return;
-    try {
-      await _session.resume();
-      if (!isClosed) emit(state.copyWith(status: PipelineStatus.listening));
+      await (pause ? _session.pause() : _session.resume());
+      if (!isClosed && state.liveUp) {
+        emit(state.copyWith(status: pause ? PipelineStatus.paused : PipelineStatus.listening));
+      }
     } catch (exception) {
       _errors.report(exception);
     }
@@ -508,6 +504,8 @@ class SessionBloc extends Bloc<SessionEvent, SessionState> {
   /// A system-wide combination, pressed from inside the game.
   void _onHotkey(HotkeyAction action) {
     switch (action) {
+      case HotkeyAction.togglePause:
+        add(const PauseToggled());
       case HotkeyAction.pause:
         add(const SessionPaused());
       case HotkeyAction.resume:

@@ -56,6 +56,8 @@ class SessionRepository {
   /// Ends whatever is sounding.
   void stopWave() => _nativeEngine.stopWave();
 
+  Future<void> configurePauseKey(String label) => _nativeEngine.configurePauseKey(label);
+
   Stream<EngineEvent> get events => _nativeEngine.events;
 
   /// Goes up with every session asked for and with every stop, so a start
@@ -132,6 +134,7 @@ class SessionRepository {
         mode: CaptureMode.audio,
         processId: process?.pid ?? 0,
         audioSource: settings.audioCaptureSource,
+        startPaused: settings.startPaused,
       ),
       lines: LineRules(
         targetLanguage: settings.targetLanguage,
@@ -151,6 +154,7 @@ class SessionRepository {
     await _nativeEngine.start(config);
     _throwIfSuperseded(session);
     _nativeEngine.setHotkeys(
+      togglePause: settings.togglePauseHotkey,
       pause: settings.pauseHotkey,
       resume: settings.resumeHotkey,
       snapshot: settings.snapshotHotkey,

@@ -37,7 +37,7 @@ import numpy as np
 import torch
 
 from english_g2p import EnglishG2P
-from onnx_speech import providers_for
+from onnx_speech import providers_for, session_options
 from tone_converter import resample
 
 # What the export was trained and exported at.
@@ -71,8 +71,7 @@ def _directory(path):
 def _session(path, threads, providers):
     import onnxruntime
 
-    options = onnxruntime.SessionOptions()
-    options.intra_op_num_threads = max(1, threads)
+    options = session_options(threads)
     # Memory reuse is left on, unlike the Russian voice's: this graph opens
     # in about a second with it, and turning it off saves nothing to pay
     # for.

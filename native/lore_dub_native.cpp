@@ -78,6 +78,8 @@ struct StartConfig {
   bool captures_nothing = false;
   // Everything the default output plays rather than one process.
   bool captures_system = false;
+  bool start_paused = false;
+  bool buffer_until_ready = false;
   OcrRegion region;
   std::string ocr_language = "en";
 
@@ -96,6 +98,8 @@ StartConfig ParseStartConfig(const char* json) {
   const auto config = flat_json::Object::Parse(json);
   const std::string capture_mode = config.String("captureMode");
   StartConfig start;
+  start.buffer_until_ready = config.Unsigned("bufferUntilReady") != 0;
+  start.start_paused = config.Unsigned("startPaused") != 0;
   start.process_id = config.Unsigned("processId");
   start.capture_directory = config.String("captureDirectory");
   start.whole_screen = config.String("ocrSource") == "screen";
@@ -126,6 +130,8 @@ bool StartOcrSession(const StartConfig& start) {
 
 bool StartAudioSession(const StartConfig& start) {
   loopback_capture = std::make_unique<ProcessLoopbackCapture>();
+  loopback_capture->BufferUntilReady(start.buffer_until_ready);
+  loopback_capture->SetPaused(start.start_paused);
   const uint32_t capture_process_id =
       start.captures_system ? GetCurrentProcessId() : start.process_id;
   // Only a named process is ever turned down; the whole default output is
@@ -134,9 +140,7 @@ bool StartAudioSession(const StartConfig& start) {
   const bool started = loopback_capture->Start(
       capture_process_id, start.captures_system, encoding::Wide(start.capture_directory),
       [](const std::string& filename) {
-        // Queued even while paused: the Dart side drops a segment that
-        // arrives during the pause and deletes its file, so the native
-        // library never deletes files itself.
+        // Если пауза пришла во время записи файла, Dart удалит готовый фрагмент.
         EventJson("audioSegment").Text("path", filename).Push();
       },
       [](const std::string& message) { PushError(message); });
@@ -195,6 +199,7 @@ int32_t ld_hold_take(int32_t holding) {
 
 int32_t ld_set_paused(int32_t value) {
   paused = value != 0;
+  if (loopback_capture) loopback_capture->SetPaused(value != 0);
   return 0;
 }
 
@@ -217,6 +222,8 @@ int32_t ld_set_hotkeys(const char* config_json) {
   const auto config = flat_json::Object::Parse(config_json);
   HotkeyConfig keys{config.Unsigned("frameOverlayKey"),
                     config.Unsigned("frameOverlayModifiers"),
+                    config.Unsigned("togglePauseKey"),
+                    config.Unsigned("togglePauseModifiers"),
                     config.Unsigned("pauseKey"),
                     config.Unsigned("pauseModifiers"),
                     config.Unsigned("resumeKey"),
@@ -245,9 +252,9 @@ int32_t ld_start(const char* config_json) {
   if (running) return -3;
   if (config_json == nullptr || config_json[0] == '\0') return -4;
   running = true;
-  paused = false;
   EventJson("state").Text("state", "starting").Push();
   const StartConfig start = ParseStartConfig(config_json);
+  paused = start.start_paused;
   if ((start.NeedsProcess() && start.process_id == 0) ||
       (start.NeedsDirectory() && start.capture_directory.empty())) {
     running = false;
@@ -265,8 +272,12 @@ int32_t ld_start(const char* config_json) {
     running = false;
     return -6;
   }
-  EventJson("state").Text("state", "listening").Push();
+  EventJson("state").Text("state", start.start_paused ? "paused" : "listening").Push();
   return 0;
+}
+
+void ld_capture_ready(void) {
+  if (loopback_capture) loopback_capture->CaptureReady();
 }
 
 int32_t ld_stop(void) {

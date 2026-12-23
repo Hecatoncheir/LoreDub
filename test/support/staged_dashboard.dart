@@ -17,6 +17,7 @@ import 'package:lore_dub/src/ui/characters/bloc/cast_bloc.dart';
 import 'package:lore_dub/src/ui/models/bloc/downloads_bloc.dart';
 import 'package:lore_dub/src/ui/glossary/bloc/glossary_bloc.dart';
 import 'package:lore_dub/src/ui/common/bloc/session_bloc.dart';
+import 'package:lore_dub/src/ui/common/file_dialogs.dart';
 import 'package:lore_dub/src/ui/graph/bloc/pipeline_facts_bloc.dart';
 import 'package:lore_dub/src/ui/graph/bloc/pipeline_graph_bloc.dart';
 import 'package:lore_dub/src/ui/graph/bloc/screen_scheme_bloc.dart';
@@ -314,6 +315,7 @@ class StagedDashboard {
   Widget provide(Widget child) => MultiRepositoryProvider(
     providers: [
       RepositoryProvider.value(value: sessionRepository),
+      RepositoryProvider.value(value: const FileDialogs()),
       RepositoryProvider.value(value: settingsRepository),
       RepositoryProvider.value(value: system),
       RepositoryProvider.value(value: voiceBank),

@@ -9,10 +9,7 @@ import 'whisper_chart_layout.dart';
 import 'whisper_chart_legend.dart';
 import 'whisper_chart_plot.dart';
 
-/// The Whisper builds drawn as a chart: each model is a bar whose height is
-/// its download to scale and whose place along the bottom is how well it
-/// hears speech, so the trade being made — disk and time for accuracy — is
-/// the picture itself.
+/// Высота столбца показывает размер загрузки. У Whisper есть оценка качества.
 ///
 /// A bar also carries the model's state: light while it is not downloaded,
 /// light with a tick once it is, dark with an orange edge when it is the one
@@ -32,10 +29,6 @@ class WhisperModelChart extends StatelessWidget {
     required this.onRemove,
     required this.onSelect,
   });
-
-  /// Below this the bars cannot hold their names; the screen lists the
-  /// models as cards instead.
-  static const minimumWidth = 660.0;
 
   final List<ModelInstallState> models;
   final String? selectedId;

@@ -21,6 +21,8 @@
 struct HotkeyConfig {
   uint32_t frame_overlay_key = 0;
   uint32_t frame_overlay_modifiers = 0;
+  uint32_t toggle_pause_key = 0;
+  uint32_t toggle_pause_modifiers = 0;
   uint32_t pause_key = 0;
   uint32_t pause_modifiers = 0;
   uint32_t resume_key = 0;
@@ -46,8 +48,8 @@ struct HotkeyConfig {
 
   // Whether any key is bound at all; a thread for none is not started.
   bool BindsAny() const {
-    return pause_key != 0 || resume_key != 0 || snapshot_key != 0 || frame_key != 0 ||
-           frame_overlay_key != 0;
+    return toggle_pause_key != 0 || pause_key != 0 || resume_key != 0 || snapshot_key != 0 ||
+           frame_key != 0 || frame_overlay_key != 0;
   }
 };
 

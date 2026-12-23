@@ -9,24 +9,21 @@ import 'dart:ui';
 class WhisperChartLayout {
   WhisperChartLayout._({required this.width, required this.bars, required this.labelCentres});
 
-  /// Lays out bars for packages of [sizes] bytes, in order, across [width].
-  ///
-  /// Each bar is as tall as its download to scale, and wider for the better
-  /// models, as the reference drawing has them -- the width says nothing on
-  /// its own, so it is a rank and not a measure.
+  static double minimumWidth(int count) =>
+      labelGutter + axisTitleWidth + gap * (count + 1) + minBarWidth * count;
+
+  /// Сначала резервируем место под подписи и кнопки каждого столбца.
+  /// Оставшуюся ширину делим поровну.
   factory WhisperChartLayout.of(List<int> sizes, double width) {
     final count = sizes.length;
-    final right = width - axisTitleWidth;
-    final weights = [for (var index = 0; index < count; index++) 10 + 6.5 * index];
-    final weightSum = weights.fold<double>(0, (sum, weight) => sum + weight);
-    final room = math.max(0.0, right - labelGutter - gap * (count + 1));
+    final extra = math.max(0.0, width - minimumWidth(count));
+    final barWidth = minBarWidth + extra / math.max(1, count);
     final largest = sizes.fold<int>(1, math.max);
     // A little headroom, so the largest bar does not touch the top.
     final scale = plotHeight / (largest * 1.08);
     final bars = <Rect>[];
     var x = labelGutter + gap;
     for (var index = 0; index < count; index++) {
-      final barWidth = math.max(minBarWidth, room * weights[index] / weightSum);
       final height = math.max(minBarHeight, sizes[index] * scale);
       bars.add(Rect.fromLTWH(x, baseline - height, barWidth, height));
       x += barWidth + gap;

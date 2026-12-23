@@ -52,14 +52,14 @@ class RecognitionNodeFields extends StatelessWidget {
             onChanged: facts.running ? null : (model) => _choose(context, model),
           ),
         ),
+        StageDevicePicker(
+          stage: ComputeStage.recognition,
+          facts: facts,
+          availability: availability,
+        ),
         if (settings.usesGigaAm)
           InspectorNote(text: l10n.gigaAmNote)
         else ...[
-          StageDevicePicker(
-            stage: ComputeStage.recognition,
-            facts: facts,
-            availability: availability,
-          ),
           InspectorToggle(
             label: l10n.roughRecognition,
             value: settings.roughRecognition,

@@ -10,6 +10,77 @@ class AppLocalizationsEn extends AppLocalizations {
   AppLocalizationsEn([String locale = 'en']) : super(locale);
 
   @override
+  String get presetTitle => 'Presets · English → Russian';
+
+  @override
+  String get presetCpuNote => 'All preset stages run on the CPU. CUDA packages are not required.';
+
+  @override
+  String get presetNoGpu => 'CUDA is unavailable. This preset will run on the CPU.';
+
+  @override
+  String get presetVulkanNote => 'Whisper uses Vulkan. Other stages run on the CPU.';
+
+  @override
+  String get presetNote =>
+      'On NVIDIA, the app uses CUDA. The download size includes any missing acceleration packages.';
+
+  @override
+  String get presetGigaEdge => 'GigaEdge + WeSpeaker · Recommended';
+
+  @override
+  String get presetFast => 'Speed';
+
+  @override
+  String get presetAccurate => 'Recognition quality';
+
+  @override
+  String get presetCharacters => 'Character voices';
+
+  @override
+  String get presetLora => 'Characters with LoRA';
+
+  @override
+  String get presetFastNote =>
+      'Quick dialogue without voice conversion. GigaAM-v4 → Marian → Vosk.';
+
+  @override
+  String get presetAccurateNote =>
+      'For challenging speech. Whisper Small → Marian → Vosk. Recognition takes longer.';
+
+  @override
+  String get presetCharactersNote =>
+      'GigaAM-v4 → Marian → Vosk and OpenVoice. Identifies speakers and transfers their timbre.';
+
+  @override
+  String get presetLoraNote =>
+      'GigaAM-v4 → Marian → OmniVoice with LoRA. Vosk and OpenVoice cover other speakers. Train LoRA on the character card. CPU dubbing may lag.';
+
+  @override
+  String get presetApply => 'Apply preset';
+
+  @override
+  String get presetDownload => 'Download and apply';
+
+  @override
+  String get presetApplied => 'Preset applied';
+
+  @override
+  String get presetInterrupted => 'Setup incomplete. Check the downloads below and try again.';
+
+  @override
+  String get presetInUse => 'Models are ready. Stop dubbing and apply the preset.';
+
+  @override
+  String get presetInstalling => 'Installing models…';
+
+  @override
+  String get characterAdapterButton => 'Choose a voice or train LoRA';
+
+  @override
+  String get listenTrainingClip => 'Listen to the training clip';
+
+  @override
   String get appTitle => 'LoreDub';
 
   @override
@@ -38,7 +109,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get gigaAmNote =>
-      'English speech → Russian dubbing. CTC INT8 on CPU. Selecting this model sets both languages.';
+      'GigaAM-v4 transcribes English. Selecting it sets the language pair to English and Russian.';
 
   @override
   String get omniVoiceNote =>
@@ -797,6 +868,27 @@ class AppLocalizationsEn extends AppLocalizations {
       'They work while Live or Screen runs, even with the game on screen; the combination then does not reach the game. The snapshot and frame keys are held down while the area is drawn with the mouse.';
 
   @override
+  String get startPaused => 'Start live dubbing paused';
+
+  @override
+  String get startPausedNote =>
+      'When enabled, models load in advance. Press Resume or the shortcut to start translating. Speech is not recorded while paused.';
+
+  @override
+  String get hotkeyTogglePause => 'Pause / resume';
+
+  @override
+  String get configurePauseKey => 'Set in-game shortcut';
+
+  @override
+  String get linuxPauseNote =>
+      'Choose a shortcut in the system dialog to pause and resume live dubbing.';
+
+  @override
+  String get pauseKeyUnavailable =>
+      'Could not set the Linux shortcut. You can pause and resume in Live, on the graph or in Settings.';
+
+  @override
   String get hotkeyPause => 'Pause';
 
   @override
@@ -993,14 +1085,18 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get sectionRecognitionNote =>
-      'Whisper turns speech in any language into English text. One model covers everything — larger is more accurate and slower.';
+      'Choose one model. GigaAM-v4 transcribes English speech. Choose Marian or GigaChat for translation into Russian.';
 
   @override
   String get sectionLanguages => 'DUBBING LANGUAGES';
 
   @override
   String get sectionLanguagesNote =>
-      'A translator and its voice are downloaded and deleted together. English needs no translator: whisper hands English over whatever the game speaks. The other languages went with voices under a licence that forbids commercial use.';
+      'Choose a Russian speech engine. GigaEdge needs OpenVoice and a recording on the character card to transfer a voice.';
+
+  @override
+  String get presetGigaEdgeNote =>
+      'GigaAM-v4 → Marian → GigaEdge TTS. WeSpeaker matches a recording on a character card. OpenVoice transfers the timbre. Uncertain matches use a standard GigaEdge voice.';
 
   @override
   String get modelPartTranslation => 'translation';
@@ -1770,7 +1866,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get runtimeServesWhisper => 'recognition';
 
   @override
-  String get runtimeServesTorch => 'translation, speech and OpenVoice';
+  String get runtimeServesTorch => 'GigaAM, translation, speech, WeSpeaker and OpenVoice';
 
   @override
   String get runtimeHintInUse => 'In use now';
@@ -1800,7 +1896,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get computeSpeechNote =>
-      'Vosk on the card is faster only on repeats: a phrase heard before is read in 0.3 s, while every line of a new length takes about 1.9 s as cuDNN plans the convolution afresh. On the processor a line takes 0.4-1.3 s. The card needs the same CUDA runtime as translation.';
+      'CUDA requires a compatible driver and acceleration packages. The graph shows the active device for each stage while running. Vulkan is available only for Whisper.';
 
   @override
   String failureRuntimeIncomplete(String detail) {

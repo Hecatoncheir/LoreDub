@@ -59,6 +59,16 @@ class CharacterTileActionBar extends StatelessWidget {
             onPressed: model.previewing ? actions.onStopSound : actions.onPreview,
           ),
         ),
+        if (model.character.isReady)
+          ModelActionButton(
+            key: ValueKey('trainLora-$id'),
+            onDark: false,
+            action: ModelAction(
+              icon: Icons.model_training_rounded,
+              tooltip: l10n.characterAdapterButton,
+              onPressed: actions.onVoice,
+            ),
+          ),
         // Saving the card and throwing it away are neither of them about the
         // voice, and one of them cannot be taken back. Five unlabelled icons in
         // a row put delete a slip away from record; behind a menu it is named

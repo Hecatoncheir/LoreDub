@@ -11,13 +11,14 @@ import 'spoken_language.dart';
 /// Flat, under the names each setting was stored by when every one was a
 /// preference of its own -- so the preferences an older build left behind
 /// read as this object does, and move over without a translation table.
-/// Every default is the constructor's: a key missing, or holding something
-/// this build cannot read, is the setting as a fresh install has it.
+/// Для отдельных пропущенных полей сохраняем прежние значения по умолчанию.
+/// При первом запуске SettingsService применяет рекомендуемый набор целиком.
 extension AppSettingsJson on AppSettings {
   Map<String, Object?> toJson() => {
     'captureRouted': captureRouted,
     'targetLanguage': targetLanguage,
     'translator': translator.name,
+    'russianSpeech': russianSpeech.name,
     'originalVolume': originalVolume,
     'duckWhileSpeaking': duckWhileSpeaking,
     'hurryWhenQueued': hurryWhenQueued,
@@ -44,6 +45,7 @@ extension AppSettingsJson on AppSettings {
     'originalVoice': originalVoice,
     'voiceBank': voiceBank,
     'overlapVoices': overlapVoices,
+    'startPaused': startPaused,
     // An empty string is a combination the player removed on purpose,
     // which must not come back as the default next time.
     for (final action in HotkeyAction.values)
@@ -75,6 +77,7 @@ AppSettings appSettingsFromJson(
     captureRouted: stored.flag('captureRouted', fresh.captureRouted),
     targetLanguage: targetLanguage,
     translator: stored.named(Translator.values, 'translator', fresh.translator),
+    russianSpeech: stored.named(RussianSpeech.values, 'russianSpeech', fresh.russianSpeech),
     originalVolume: stored.number('originalVolume', fresh.originalVolume),
     duckWhileSpeaking: stored.flag('duckWhileSpeaking', fresh.duckWhileSpeaking),
     hurryWhenQueued: stored.flag('hurryWhenQueued', fresh.hurryWhenQueued),
@@ -116,6 +119,7 @@ AppSettings appSettingsFromJson(
     originalVoice: stored.flag('originalVoice', fresh.originalVoice),
     voiceBank: stored.flag('voiceBank', fresh.voiceBank),
     overlapVoices: stored.flag('overlapVoices', fresh.overlapVoices),
+    startPaused: stored.flag('startPaused', fresh.startPaused),
     hotkeys: stored.hotkeys,
     showFrameOverlay: stored.flag('showFrameOverlay', fresh.showFrameOverlay),
     screenVoices: stored.flag('screenVoices', fresh.screenVoices),
@@ -170,9 +174,17 @@ extension type const _Stored(Map<String, Object?> json) {
     bottom: number('ocrRegionBottom', OcrRegion.standard.bottom),
   ).normalized();
 
-  Map<HotkeyAction, Hotkey> get hotkeys => {
-    for (final action in HotkeyAction.values) action: ?_hotkey(action),
-  };
+  Map<HotkeyAction, Hotkey> get hotkeys {
+    final keys = {
+      for (final action in HotkeyAction.values) action: ?_hotkey(action),
+    };
+    // После обновления не занимать уже назначенное игроком сочетание.
+    final toggle = keys.remove(HotkeyAction.togglePause);
+    if (toggle != null && !keys.values.any(toggle.sameCombination)) {
+      keys[HotkeyAction.togglePause] = toggle;
+    }
+    return keys;
+  }
 
   /// Never set means the default; set to nothing means none.
   Hotkey? _hotkey(HotkeyAction action) {

@@ -150,7 +150,7 @@ class WhisperChartPlot extends StatelessWidget {
               width: layout.bars[index].width,
               top: baseline + 10,
               child: Text(
-                recognitionQualityName(l10n, state.model.quality) ?? '',
+                recognitionQualityName(l10n, state.model.quality) ?? '—',
                 textAlign: TextAlign.center,
                 style: marking,
               ),

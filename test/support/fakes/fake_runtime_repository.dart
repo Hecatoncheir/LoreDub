@@ -41,6 +41,7 @@ class FakeRuntimeRepository extends Fake implements RuntimeRepository {
     DownloadControl? control,
   }) async {
     installs.add(package.id);
+    installed.add(package.id);
     return DownloadOutcome.completed;
   }
 }

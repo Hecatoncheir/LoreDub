@@ -65,24 +65,21 @@ everything needed to run on the processor.
 **2. Download the models on the Models screen.**
 
 <p align="center">
-  <img src="docs/screenshots/models-en.png" width="900" alt="The Models screen: the Whisper models on a size-against-quality chart, with the translators below">
+  <img src="docs/screenshots/models-en.png" width="900" alt="The Models screen: presets and download sizes for GigaAM-v4 and Whisper">
 </p>
 
-Two things are needed: one recognition model (start with **Whisper base**) and
-a translator/voice pair for the language you want to play in. For Russian that
-is about 740 MB; for English 337 MB, and there is only one half of it, English
-needing no translator. Every language has its own tile, and its one Download
-button fetches everything that language needs.
+For English to Russian dubbing, click **Download and apply**. A new installation
+starts with the recommended **GigaEdge + WeSpeaker** preset.
+LoreDub downloads only the missing packages. You can also pick individual models.
 
 **3. Start the game** and let it play some sound, so it appears in the process
 list.
 
 **4. Go back to Live, choose the game and press Start dubbing.**
 
-The first start takes a minute or two while the translator and the speech
-synthesizer load. After that the lines begin to appear in the list and to be
-spoken. The button becomes active as soon as a process is chosen and the
-models are in place.
+By default, press **Resume** to start translation. If you disable **Start live
+dubbing paused**, capture starts while the models load. LoreDub buffers up
+to a minute of speech in memory and clears the buffer if startup is cancelled.
 
 ## What to expect
 
@@ -147,14 +144,24 @@ number the dubbing session will know it by, so the scheme still holds. Starting 
 over a listening session takes the worker from it. A narrow or low window puts
 the area under the transcript.
 
-While dubbing, a pause sits beside **Stop**. A pause keeps the models loaded:
-capture stops handing lines on, the queue of lines to voice is cleared, the
-game plays at full volume, and **Resume** picks the dubbing up at once, with no
-minute of startup. **Stop** ends it altogether. Pause and resume can be bound
-to hotkeys in **Settings** — Ctrl+Alt+P and Ctrl+Alt+R by default — which work
-system-wide while the game is open. A bare letter cannot be bound without Ctrl,
-Alt or Win: Windows hands a registered combination to LoreDub alone, so the key
-would stop reaching the game.
+**Live** starts paused by default. Choose a game and start the session
+in advance. LoreDub loads the models and waits. When the dialogue begins,
+press **Resume** in **Live**, on the **Graph** or in **Settings → Hotkeys**.
+Press **Pause** when the dialogue ends. While paused, LoreDub saves no
+speech, clears the playback queue and restores the game's volume. The
+models stay loaded until you press **Stop**.
+
+To pause and resume without leaving the game, set a shortcut in
+**Settings → Hotkeys**.
+
+- On Windows, **Ctrl+Alt+Space** toggles pause by default. **Ctrl+Alt+P**
+  pauses and **Ctrl+Alt+R** resumes.
+- On Linux, select **Set in-game shortcut** and confirm the shortcut in the
+  system dialog. If your desktop lacks global shortcuts, use the buttons
+  in LoreDub.
+
+To translate as soon as the models load, turn off **Start live dubbing
+paused** before starting the session.
 
 ### Screen
 
@@ -567,25 +574,42 @@ arrangement alike.
 
 ### Models
 
-At the top sits speech recognition: one Whisper model for every language. The
-builds are drawn as a chart: a bar's height is its download to scale, its
-place along the bottom is how well it recognizes speech. A light bar with a
+All five English to Russian presets use Marian. Select **GPU** (the default)
+or **CPU** on the Models screen before applying a preset. The recommended
+models take about 894 MiB. On compatible NVIDIA cards the shared CUDA package
+adds roughly 3.6 GB on Linux or 2.9 GB on Windows to the download.
+
+**Speed**
+uses GigaAM-v4. **Recognition quality** uses Whisper Small. **Character voices**
+adds OpenVoice to GigaAM-v4. **Characters with LoRA** also downloads OmniVoice
+for characters with an adapter. These four presets use Vosk as their base voice.
+**GigaEdge + WeSpeaker** uses GigaAM-v4 for recognition. WeSpeaker matches
+speech against recordings on character cards. OpenVoice transfers the matched
+character's timbre to GigaEdge speech. If the match is uncertain or the clip
+is shorter than one second, the standard GigaEdge voice reads the line.
+OmniVoice handles enabled LoRA adapters separately. Settings change only when
+every package is ready.
+
+On a character card, choose **Choose a voice or train LoRA**, listen to the
+recording, enter the transcript and train the adapter. Use the preview button
+on the card to hear the result. OmniVoice caches up to 32 MiB of repeated
+speech in memory for the current session. New lines can take longer to produce
+than to play. Live dubbing recognizes the next line during synthesis and plays
+long lines in parts. Replay uses the complete recording.
+
+Choose GigaAM-v4 or a Whisper model on the chart below the presets.
+Bar height shows download size. Only Whisper models have a quality rating. A light bar with a
 download cloud is not downloaded yet, a light one with a tick is, a dark one
 with an orange edge is in use, and one being downloaded fills from the bottom
 with its percentage in a ring. The buttons are always on the bar: download,
 pause or resume and cancel, or delete for a downloaded model (after a
 confirmation). A click on a downloaded bar picks it.
 
-Below it is the dubbing language, Russian, as one tile. It holds the pair: the
-translator and the voice, each with its size and a tick once on disk. The pair
-is downloaded and deleted as one, with one ring for both while it downloads.
-At the bottom is the voice
-converter's tile: one for every language, needed only by Original voice mode.
-The tiles speak the Whisper bars' language: light is missing, ticked is
-downloaded, dark with an orange edge is in use, a fill from the bottom is
-downloading.
+You can also switch between Vosk and GigaEdge TTS under dubbing languages
+or in the voice node on the graph. The selected engine determines which
+speech package is downloaded with the Russian language tile.
 
-Any download can be paused, resumed and cancelled. Closing the application
+The built-in downloader supports pause, resume and cancel. Closing the application
 mid-download is not a loss: the next attempt fetches the rest rather than
 starting over.
 
@@ -632,8 +656,7 @@ the game, so it offers **Silence the game** instead, which takes it to zero.
   <img src="docs/screenshots/compute-en.png" width="900" alt="The Compute device section">
 </p>
 
-The default is **Automatic**: the app finds the graphics card itself and
-assigns a device to every stage. Below the preset is a table of stage by
+New installations prefer **GPU**. Updating keeps your previous settings. Below the preset is a table of stage by
 device. The cell a stage runs on is dark with an orange edge; a light one can be
 picked with a click; one with a cloud needs a package first, and a click
 fetches it; a faded one is ruled out by the machine or the stage, with the
@@ -753,7 +776,7 @@ in silence is not.
 
 ### Voice mode
 
-Settings carries an **Automatic / Choose / Original voice** switch. Automatic is the default:
+The recommended preset uses **Original voice**. With **Automatic** selected,
 the worker measures the pitch of the captured phrase and answers in a man's
 or a woman's voice to match, line by line. The decision is sticky — an
 unclear phrase keeps the previous voice, so noise does not change the
@@ -916,20 +939,22 @@ builds its kernel cache for those shapes. It is a one-off.
 
 ## Compute device
 
-The default is **Automatic**: the app enumerates adapters through DXGI, checks
-for `nvcuda.dll` and `vulkan-1.dll`, and assigns a device to each stage itself.
-Any stage can then be moved by hand — an option the machine cannot run is shown
-but disabled, with a tooltip saying why.
+The default is **GPU**. Select **CPU** on the Models screen to run the whole
+preset on the processor. To change one stage, open its node on the graph or
+use the table in Settings. During playback both graphs show the device each
+stage is using, including any fallback to CPU. Ollama manages GigaChat separately.
 
 | Stage | CUDA | Vulkan | CPU |
 | --- | --- | --- | --- |
-| Whisper | yes, downloaded (436 MB) | yes, if built (see below) | always |
-| Translation (Marian) | yes, downloaded (~2.7 GB) | no: torch has no Vulkan backend | always |
-| Speech (Vosk and Kokoro) | yes, the same runtime: onnxruntime-gpu beside torch | no | always |
+| GigaAM-v4 | shared CUDA package | no | always |
+| Translation (Marian) | shared CUDA package | no | always |
+| Speech (GigaEdge TTS, Vosk and Kokoro) | shared CUDA package | no | always |
+| WeSpeaker and OpenVoice | shared CUDA package | no | always |
+| Whisper | separate Windows package (436 MiB) | Windows builds with Vulkan | always |
 
-The heavy GPU runtimes are **not in the installer**. They are fetched on demand
-by the same machinery as the models, with progress, SHA-256 verification and
-proxy support, so nobody who leaves the GPU off pays for them. A download
+The installer excludes CUDA libraries. On Linux, pip installs them on demand.
+You can cancel the installation and start over later. On Windows the built-in
+downloader supports SHA-256 verification and proxies. A download
 interrupted by closing the application resumes with a range request instead of
 starting over, and removing a runtime asks first — hundreds of megabytes are
 not worth a stray click. They land in
@@ -943,7 +968,7 @@ arriving but the connection stays open, the download reconnects by itself after
 a minute and carries on from where it was; after five such attempts it stops
 with a plain error and keeps what arrived.
 
-CUDA torch is a single 2.5 GB wheel. LoreDub fetches it with the same
+On Windows, PyTorch with CUDA comes in a 2.5 GiB wheel. LoreDub fetches it with the same
 downloader as the models — pausable, resumable and checked against its
 SHA-256 — and pip then only installs that file and fetches a few small
 dependencies. It used to be left to pip entirely: no progress, no resuming,

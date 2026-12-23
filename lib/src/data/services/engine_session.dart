@@ -14,7 +14,7 @@ import '../../domain/session_config.dart';
 /// while the worker was answering, and the next session came up -- is
 /// dropped rather than shown and voiced in a session that never heard it.
 class EngineSession {
-  EngineSession(this.config);
+  EngineSession(this.config) : _paused = config.capture?.startPaused ?? false;
 
   /// What the run was started with, kept in step with what is changed
   /// under it: the voice, the cut, the subtitle frame.
@@ -29,7 +29,16 @@ class EngineSession {
 
   /// Whether the run rests: capture hands nothing on, and a line finishing
   /// its translation meanwhile is shown but not voiced.
-  bool paused = false;
+  bool _paused;
+  bool get paused => _paused;
+  set paused(bool value) {
+    if (_paused && !value && kind == PipelineSession.live) _period = Object();
+    _paused = value;
+  }
+
+  /// После возобновления не озвучиваем запоздавшие ответы за прошлый диалог.
+  Object _period = Object();
+  Object get listeningPeriod => _period;
 
   /// What subtitle mode read last, so a line that grows in place is voiced
   /// only for what it gained, and one that comes back unchanged -- even

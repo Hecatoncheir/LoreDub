@@ -93,9 +93,12 @@ class ModelSelection {
   ModelInstallState? forTargetLanguage(ModelKind kind) =>
       _forLanguage(kind, settings.targetLanguage);
 
-  ModelInstallState? _forLanguage(ModelKind kind, String language) => models
-      .where((state) => state.model.kind == kind && state.model.language == language)
-      .firstOrNull;
+  ModelInstallState? _forLanguage(ModelKind kind, String language) {
+    final packages = models.where((s) => s.model.kind == kind && s.model.language == language);
+    if (kind != ModelKind.speech || language != 'ru') return packages.firstOrNull;
+    final edge = settings.russianSpeech == RussianSpeech.gigaEdge;
+    return packages.where((s) => (s.model.id == gigaEdgeModelId) == edge).firstOrNull;
+  }
 
   /// The recognition model in use: the one the user picked, or the first the
   /// catalogue lists when the choice is unset or names a model that is gone.
@@ -216,14 +219,10 @@ class ModelSelection {
   /// Whether a language is ready to dub into: its voice on disk, and its
   /// translator too where it has one. English has none to wait for.
   bool isLanguageReady(String language) {
-    var translation = settings.gigaChatFor(language);
-    var speech = false;
-    for (final state in models) {
-      if (state.model.language != language || !state.installed) continue;
-      translation |= state.model.kind == ModelKind.translation;
-      speech |= state.model.kind == ModelKind.speech;
-    }
-    return (translation || language == untranslatedDubbingLanguage) && speech;
+    if (_forLanguage(ModelKind.speech, language)?.installed != true) return false;
+    return language == untranslatedDubbingLanguage ||
+        settings.gigaChatFor(language) ||
+        _forLanguage(ModelKind.translation, language)?.installed == true;
   }
 
   /// Whether live dubbing needs a game window chosen before it can start.

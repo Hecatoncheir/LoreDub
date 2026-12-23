@@ -6,6 +6,23 @@ import '../../domain/runtime_package.dart';
 
 export '../../domain/runtime_package.dart' show torchCudaRuntimeId, whisperCudaRuntimeId;
 
+/// Linux получает сборку PyTorch и её библиотеки CUDA для своей платформы.
+/// Архив whisper-cli.exe из каталога Windows здесь использовать нельзя.
+const linuxRuntimeCatalog = [
+  RuntimePackage(
+    id: torchCudaRuntimeId,
+    kind: RuntimeInstallKind.pip,
+    approximateBytes: 3600000000,
+    probeFileName: 'onnxruntime',
+    pipArguments: [
+      '--index-url',
+      'https://download.pytorch.org/whl/cu126',
+      'torch==2.7.1+cu126',
+    ],
+    companions: ['onnxruntime-gpu==1.22.0'],
+  ),
+];
+
 const whisperCudaVersion = 'v1.8.2';
 
 /// Read only: a list handed out to every screen must not be changed by one

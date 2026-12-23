@@ -56,6 +56,7 @@ String describeFailure(AppLocalizations l10n, Object error) {
     FailureCode.voiceBankClearFailed => l10n.failureVoiceBankClearFailed(detail),
     FailureCode.modelRemoveFailed => l10n.failureModelRemoveFailed(detail),
     FailureCode.updateInstallFailed => l10n.failureUpdateInstallFailed(detail),
+    FailureCode.pauseKeyUnavailable => l10n.pauseKeyUnavailable,
     FailureCode.hotkeyTaken => l10n.failureHotkeyTaken(_hotkeyName(l10n, detail)),
     FailureCode.ocrLanguageMissing => l10n.failureOcrLanguageMissing(
       spokenLanguageName(l10n, detail),

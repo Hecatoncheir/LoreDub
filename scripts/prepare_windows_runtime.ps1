@@ -199,3 +199,11 @@ Invoke-Native {
 Invoke-Native {
   & $Python -m pip install --target $Omni --no-deps -r (Join-Path $PSScriptRoot "omnivoice-requirements.txt")
 }
+
+# У синтезатора отдельная библиотека ONNX Runtime из GigaEdge SDK.
+$Edge = Join-Path $RuntimeCache "gigaedge-build"
+$EdgeSource = Join-Path $PSScriptRoot "../native/gigaedge"
+$EdgeDestination = Join-Path $Destination "gigaedge"
+Invoke-Native { cmake -S $EdgeSource -B $Edge -A x64 }
+Invoke-Native { cmake --build $Edge --config Release --parallel 4 }
+Invoke-Native { cmake --install $Edge --config Release --prefix $EdgeDestination }

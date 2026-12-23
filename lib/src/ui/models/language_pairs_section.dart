@@ -10,6 +10,7 @@ import '../common/module_label.dart';
 import '../common/section_note.dart';
 import 'bloc/downloads_bloc.dart';
 import '../settings/bloc/settings_bloc.dart';
+import '../settings/russian_speech_picker.dart';
 import 'language_pair_tile.dart';
 import 'model_failure_row.dart';
 import '../common/tile_grid.dart';
@@ -40,6 +41,8 @@ class LanguagePairsSection extends StatelessWidget {
         ModuleLabel(number: '02', label: l10n.sectionLanguages),
         const SizedBox(height: 4),
         SectionNote(l10n.sectionLanguagesNote),
+        const SizedBox(height: 8),
+        RussianSpeechPicker(settings: selection.settings, running: running),
         const SizedBox(height: 12),
         TileGrid(
           children: [

@@ -9,6 +9,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../../domain/app_settings.dart';
 import '../../domain/app_settings_json.dart';
 import '../../domain/cpu_threads.dart';
+import '../../domain/dubbing_preset.dart';
 import 'model_catalog.dart';
 import 'runtime_paths.dart';
 
@@ -24,12 +25,15 @@ class SettingsService {
 
   Future<AppSettings> load() async {
     final preferences = await SharedPreferences.getInstance();
-    return appSettingsFromJson(
-      _stored(preferences),
+    final stored = _stored(preferences);
+    final settings = appSettingsFromJson(
+      stored,
       dubbingLanguages: dubbingLanguages,
       bundledPython: bundledPythonExecutablePath(),
       defaultThreads: defaultCpuThreads(Platform.numberOfProcessors),
     );
+    // У старых установок нет поля russianSpeech. Сохраняем их прежний голос Vosk.
+    return stored.isEmpty ? DubbingPreset.recommended.apply(settings) : settings;
   }
 
   Future<void> save(AppSettings settings) async {

@@ -7,6 +7,9 @@ import 'package:lore_dub/src/data/repositories/settings_repository.dart';
 import 'package:lore_dub/src/data/services/model_catalog.dart';
 import 'package:lore_dub/src/data/services/settings_service.dart';
 import 'package:lore_dub/src/domain/download_control.dart';
+import 'package:lore_dub/src/domain/dubbing_preset.dart';
+import 'package:lore_dub/src/domain/app_settings.dart';
+import 'package:lore_dub/src/domain/compute_device.dart';
 import 'package:lore_dub/src/domain/model_package.dart';
 import 'package:lore_dub/src/ui/models/bloc/downloads_bloc.dart';
 import 'package:lore_dub/src/ui/shell/bloc/failure_cubit.dart';
@@ -20,7 +23,9 @@ void main() {
 
   late FakeModelRepository models;
   late DownloadsBloc downloads;
+  late SettingsRepository settings;
   late InstallRepository installed;
+  late FakeRuntimeRepository runtimes;
   late _Banner banner;
 
   /// The first package of the catalogue, which the tests fetch.
@@ -32,13 +37,14 @@ void main() {
       states: [for (final model in modelCatalog) ModelInstallState(model: model)],
     );
     banner = _Banner();
-    final runtimes = FakeRuntimeRepository();
+    runtimes = FakeRuntimeRepository();
     installed = InstallRepository(models, runtimes);
+    settings = SettingsRepository(SettingsService());
     downloads = DownloadsBloc(
       models,
       runtimes,
       installed,
-      SettingsRepository(SettingsService()),
+      settings,
       banner,
     );
     await installed.load();
@@ -47,10 +53,91 @@ void main() {
 
   tearDown(() async {
     await downloads.close();
+    await settings.dispose();
   });
 
   ModelInstallState rowFor(String id) =>
       downloads.state.models.firstWhere((install) => install.model.id == id);
+
+  for (final device in [ComputeDevice.cpu, ComputeDevice.gpu]) {
+    test('режим ${device.name} ставит только нужные компоненты CUDA', () async {
+      await installed.refreshAvailability(
+        probe: const ComputeAvailability(
+          adapters: [GraphicsAdapter(name: 'NVIDIA', vendor: GraphicsVendor.nvidia)],
+          cudaDriver: true,
+        ),
+      );
+      await pumpEventQueue();
+      downloads.add(PresetRequested(DubbingPreset.gigaEdge, device: device));
+      await pumpEventQueue();
+      expect(runtimes.installs, device == ComputeDevice.cpu ? isEmpty : ['torch-cuda']);
+      for (final id in DubbingPreset.gigaEdge.packages) {
+        expect(rowFor(id).arriving, isTrue);
+        models.finish(DownloadOutcome.completed);
+        await pumpEventQueue();
+      }
+      expect(downloads.state.presetStatus, PresetStatus.applied);
+      expect(settings.settings.computeDevice, device);
+    });
+  }
+
+  for (final preset in DubbingPreset.values) {
+    test('набор ${preset.name} активируется только после последней модели', () async {
+      const initial = AppSettings(
+        translator: Translator.gigaChat,
+        computeDevice: ComputeDevice.gpu,
+        startPaused: false,
+        targetLanguage: 'en',
+        captureRouted: false,
+      );
+      await settings.save(initial);
+      downloads.add(PresetRequested(preset));
+      await pumpEventQueue();
+      for (final id in preset.packages) {
+        expect(rowFor(id).arriving, isTrue);
+        expect(settings.settings, initial);
+        models.finish(DownloadOutcome.completed);
+        await pumpEventQueue();
+      }
+      expect(downloads.state.presetStatus, PresetStatus.applied);
+      expect(downloads.state.requestedPreset, preset);
+      final applied = settings.settings;
+      expect(applied.computeDevice, ComputeDevice.gpu);
+      expect(applied.originalVoice, preset.followsCharacter);
+      expect(applied.voiceBank, preset.followsCharacter);
+      expect(applied.targetLanguage, 'ru');
+      expect(applied.sourceLanguage, 'en');
+      expect(applied.captureRouted, isTrue);
+      expect(applied.whisperModel, preset.recognition);
+      expect(applied.translator, Translator.marian);
+      expect(applied.usesGigaEdge, preset == DubbingPreset.gigaEdge);
+      expect(applied.originalVoice, preset.followsCharacter);
+      if (preset == DubbingPreset.gigaEdge) {
+        expect(
+          preset.packages,
+          containsAll([gigaAmModelId, gigaEdgeModelId, voiceConverterModelId]),
+        );
+        expect(preset.packages, isNot(contains('vosk-ru-0.9')));
+      }
+      expect(applied.startPaused, isFalse);
+      downloads.add(PresetRequested(preset));
+      await pumpEventQueue();
+      expect(models.asked, preset.packages.length);
+    });
+  }
+
+  test('отмена набора не меняет настройки и не запускает следующие загрузки', () async {
+    final initial = settings.settings;
+    downloads
+      ..add(const PresetRequested(DubbingPreset.lora))
+      ..add(const PresetRequested(DubbingPreset.fast));
+    await pumpEventQueue();
+    models.finish(DownloadOutcome.cancelled);
+    await pumpEventQueue();
+    expect(downloads.state.presetStatus, PresetStatus.interrupted);
+    expect(models.asked, 1);
+    expect(settings.settings, initial);
+  });
 
   test('writes the progress and the end on the row it was asked for', () async {
     downloads.add(ModelInstallAsked(rowFor(first.id)));

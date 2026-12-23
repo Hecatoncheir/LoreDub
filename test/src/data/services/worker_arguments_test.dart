@@ -2,7 +2,9 @@
 // SPDX-License-Identifier: MIT
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:lore_dub/src/data/services/model_catalog.dart';
 import 'package:lore_dub/src/data/services/worker_arguments.dart';
+import 'package:lore_dub/src/domain/model_package.dart';
 import 'package:lore_dub/src/domain/compute_device.dart';
 import 'package:lore_dub/src/domain/session_config.dart';
 import 'package:path/path.dart' as path;
@@ -24,6 +26,53 @@ void main() {
     final at = arguments.indexOf(flag);
     return at < 0 ? null : arguments[at + 1];
   }
+
+  test('GigaAM можно запустить на CUDA отдельно от остальных моделей', () {
+    final args = of(
+      const WorkerPlan(
+        threads: 2,
+        pythonExecutable: '',
+        runtimeDirectory: 'runtime',
+        speaker: '',
+        speed: 1,
+        models: ModelPaths(gigaAm: 'ctc.onnx'),
+        backends: StageBackends(recognition: ComputeBackend.cuda),
+      ),
+    );
+    expect(valueOf(args, '--recognition-device'), 'cuda');
+    expect(valueOf(args, '--extra-packages'), path.join('runtime', 'torch-cuda'));
+    expect(cudaLibraryPath([], const {}), isEmpty);
+    final paths = cudaLibraryPath(args, const {
+      'LD_LIBRARY_PATH': 'system',
+    })['LD_LIBRARY_PATH']!.split(':');
+    expect(paths, contains(path.join('runtime', 'torch-cuda', 'nvidia', 'cudnn', 'lib')));
+    expect(paths.last, 'system');
+  });
+
+  test('передаёт синтезатору GigaEdge оба голоса, запись персонажей и OpenVoice', () {
+    final speech = modelCatalog.firstWhere((model) => model.id == gigaEdgeModelId);
+    final file = path.join('голос', speech.primaryFileName);
+    final plan = WorkerPlan(
+      threads: 2,
+      pythonExecutable: '',
+      runtimeDirectory: '',
+      models: ModelPaths(speech: file, converter: 'openvoice'),
+      speaker: speech.speaker!,
+      speed: 1,
+      followSpeaker: true,
+      revoice: true,
+      maleVoices: speech.voicesOf(VoiceGender.male),
+      femaleVoices: speech.voicesOf(VoiceGender.female),
+      characters: 'characters.json',
+    );
+    final arguments = of(plan);
+    expect(valueOf(arguments, '--tts-model'), file);
+    expect(valueOf(arguments, '--male-voices'), 'voice_2');
+    expect(valueOf(arguments, '--female-voices'), 'voice_1');
+    expect(valueOf(arguments, '--voice-converter'), 'openvoice');
+    expect(valueOf(arguments, '--characters'), 'characters.json');
+    expect(arguments, containsAll(['--follow-speaker', '--revoice']));
+  });
 
   test('локальная Ollama заменяет Marian независимо от модели распознавания', () {
     final arguments = of(

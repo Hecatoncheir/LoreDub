@@ -3,6 +3,7 @@
 
 import '../../domain/model_package.dart';
 import '../../domain/spoken_language.dart';
+import 'gigaedge_files.dart';
 
 /// Whisper по умолчанию распознаёт речь и переводит её на английский.
 /// Whisper turns speech in any language
@@ -376,6 +377,23 @@ final modelCatalog = List<ModelPackage>.unmodifiable(<ModelPackage>[
       ),
       'NOTICE': (1457, 'af1f04524c2d3723317856d20af6b1c5489dd653ffe334b19ca12e27a48c51de'),
     },
+  ),
+
+  ModelPackage(
+    id: gigaEdgeModelId,
+    kind: ModelKind.speech,
+    language: 'ru',
+    engine: 'GigaEdge TTS + WeSpeaker',
+    version: '1.0',
+    speaker: 'voice_1',
+    voices: const [
+      VoiceOption('voice_1', gender: VoiceGender.female),
+      VoiceOption('voice_2', gender: VoiceGender.male),
+    ],
+    artifacts: [
+      ..._huggingFace(speakerRevision, speakerFiles),
+      ..._huggingFace(edgeRevision, edgeFiles),
+    ],
   ),
 
   ModelPackage(

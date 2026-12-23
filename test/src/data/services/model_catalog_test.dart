@@ -43,15 +43,23 @@ void main() {
     expect(dubbingLanguages, contains(untranslatedDubbingLanguage));
   });
 
-  test('reads each language with one voice, pinned file by file with its NOTICE', () {
+  test('каждый синтезатор поставляется с контрольными суммами и лицензией', () {
     final speech = modelCatalog.where((model) => model.kind == ModelKind.speech).toList();
-    expect(speech.map((model) => model.id), ['vosk-ru-0.9', englishVoiceModelId]);
-    final releases = {'vosk-ru-0.9': voskVoiceRelease, englishVoiceModelId: kokoroVoiceRelease};
+    expect(speech.map((model) => model.id), ['vosk-ru-0.9', englishVoiceModelId, gigaEdgeModelId]);
+    final releases = {
+      'vosk-ru-0.9': voskVoiceRelease,
+      englishVoiceModelId: kokoroVoiceRelease,
+      gigaEdgeModelId: 'https://huggingface.co/',
+    };
 
     for (final voice in speech) {
       // The pipeline names a speech package by its first file, and the worker
       // reads the package from the directory it sits in.
-      expect(voice.primaryFileName, 'model.onnx', reason: voice.id);
+      expect(
+        voice.primaryFileName,
+        voice.id == gigaEdgeModelId ? 'voxceleb_resnet34_LM.onnx' : 'model.onnx',
+        reason: voice.id,
+      );
       // Which wrapper reads it is the package's own answer, and its name is
       // what the models screen shows beside the version.
       expect(voice.engine, isNotEmpty, reason: voice.id);

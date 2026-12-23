@@ -12,6 +12,7 @@
 /// Mapping from Dart function name to native symbol name.
 const recordUseMapping = {
   'ld_abi_version': 'ld_abi_version',
+  'ld_capture_ready': 'ld_capture_ready',
   'ld_decode_audio': 'ld_decode_audio',
   'ld_error_message': 'ld_error_message',
   'ld_hide_frame': 'ld_hide_frame',

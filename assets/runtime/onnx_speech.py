@@ -19,3 +19,30 @@ def providers_for(device):
     if device == "cuda" and "CUDAExecutionProvider" in onnxruntime.get_available_providers():
         return ["CUDAExecutionProvider", "CPUExecutionProvider"]
     return ["CPUExecutionProvider"]
+
+
+def session_options(threads):
+    """Между репликами освобождаем ядра процессора для игры."""
+    import onnxruntime
+
+    options = onnxruntime.SessionOptions()
+    options.intra_op_num_threads = max(1, threads)
+    for pool in ("intra_op", "inter_op"):
+        options.add_session_config_entry(f"session.{pool}.allow_spinning", "0")
+    return options
+
+
+def speech_session(path, threads, device):
+    """Фактический исполнитель после возможного отката ONNX Runtime на CPU."""
+    import onnxruntime
+
+    options = session_options(threads)
+    providers = providers_for(device)
+    try:
+        session = onnxruntime.InferenceSession(str(path), options, providers=providers)
+    except (RuntimeError, ValueError, OSError):
+        if "CUDAExecutionProvider" not in providers:
+            raise
+        session = onnxruntime.InferenceSession(str(path), options, providers=["CPUExecutionProvider"])
+    active = "cuda" if "CUDAExecutionProvider" in session.get_providers() else "cpu"
+    return session, active

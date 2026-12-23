@@ -35,6 +35,8 @@ void main() {
   late EngineSession? run;
   late VoiceTake take;
   late PhraseProcessor processor;
+  final parts = <String>[];
+  final replays = <String>[];
 
   EngineSession up(SessionConfig config) => run = EngineSession(config)..running = true;
 
@@ -53,12 +55,16 @@ void main() {
     waiting = 0;
     run = null;
     take = VoiceTake(hold: (hold) => hold, discard: (path) async => discarded.add(path));
+    parts.clear();
+    replays.clear();
     processor = PhraseProcessor(
       inference,
       run: () => run,
       emit: said.add,
       take: take,
       voice: (wave, {speaker}) => voiced.add((wave, speaker)),
+      playPart: (wave, speaker) => parts.add(wave),
+      keepSpoken: replays.add,
       waiting: () => waiting,
       releaseVoiceHeard: (wave) async => released.add(wave),
       reportFailure: failures.add,
@@ -199,6 +205,33 @@ void main() {
       expect(voiced, isEmpty);
     });
 
+    test('части звучат один раз, полная реплика остаётся для повтора', () async {
+      up(live());
+      inference
+        ..sendParts = true
+        ..answer = const InferenceResult(english: 'а', translated: 'б', wavePath: 'all.wav');
+      await processor.process(PendingPhrase.audio('game.wav'));
+      expect(parts, ['1.wav', '2.wav']);
+      expect(replays, ['all.wav']);
+      expect(voiced, isEmpty);
+      expect(failures, isEmpty);
+    });
+
+    test('пауза между частями отбрасывает хвост и не начинает новую озвучку', () async {
+      final session = up(live());
+      inference
+        ..sendParts = true
+        ..whileAsked = () {
+          session.paused = true;
+        }
+        ..answer = const InferenceResult(english: 'a', translated: 'б', wavePath: 'all.wav');
+      await processor.process(PendingPhrase.audio('game.wav'));
+      expect(parts, ['1.wav']);
+      expect(discarded, containsAll(['game.wav', '2.wav', 'all.wav']));
+      expect(replays, isEmpty);
+      expect(failures, isEmpty);
+    });
+
     test('finishing during a pause is shown and not voiced', () async {
       up(live()).paused = true;
       inference.answer = const InferenceResult(english: 'a', translated: 'б', wavePath: 'b.wav');
@@ -208,6 +241,22 @@ void main() {
       expect(said.whereType<LineDubbed>(), hasLength(1));
       expect(voiced, isEmpty);
       expect(discarded, containsAll(['late.wav', 'b.wav']));
+    });
+
+    test('после возобновления не озвучивает ответ за прошлый диалог', () async {
+      final session = up(live());
+      inference
+        ..answer = const InferenceResult(english: 'a', translated: 'б', wavePath: 'b.wav')
+        ..whileAsked = () {
+          session.paused = true;
+          session.paused = false;
+        };
+
+      await processor.process(PendingPhrase.audio('old.wav'));
+
+      expect(said.whereType<LineDubbed>(), isEmpty);
+      expect(voiced, isEmpty);
+      expect(discarded, containsAll(['old.wav', 'b.wav']));
     });
 
     test('answered after its run ended is dropped with its reading', () async {
@@ -417,6 +466,7 @@ class _Inference extends Fake implements LocalInferenceService {
 
   /// Runs while a line is being worked on, as a stop and a new start would.
   void Function()? whileAsked;
+  bool sendParts = false;
 
   final segments = <({String wavePath, int threads, bool translate, double? speed})>[];
   final texts = <({String text, String? originalWavePath, bool translate})>[];
@@ -446,6 +496,8 @@ class _Inference extends Fake implements LocalInferenceService {
 
   @override
   Future<InferenceResult?> processSegment({
+    Future<bool> Function()? beforeSpeech,
+    void Function(String, String?)? onPart,
     required String wavePath,
     required String? whisperModel,
     required int threads,
@@ -456,13 +508,19 @@ class _Inference extends Fake implements LocalInferenceService {
   }) async {
     segments.add((wavePath: wavePath, threads: threads, translate: translate, speed: speed));
     if (fails case final error?) throw error;
+    if (sendParts) {
+      if (!await beforeSpeech!()) return null;
+      onPart!('1.wav', 'a');
+    }
     whileAsked?.call();
+    if (sendParts) onPart!('2.wav', 'a');
     return answer;
   }
 
   @override
   Future<InferenceResult> processText(
     String english, {
+    void Function(String, String?)? onPart,
     String? originalWavePath,
     bool translate = true,
     double? speed,

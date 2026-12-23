@@ -14,6 +14,8 @@ import 'spoken_language.dart';
 
 enum Translator { marian, gigaChat }
 
+enum RussianSpeech { vosk, gigaEdge }
+
 enum AudioCaptureSource { process, system }
 
 /// Which of the two the interface is drawn in, or Windows' own answer.
@@ -42,6 +44,7 @@ class AppSettings {
     this.captureRouted = true,
     this.targetLanguage = 'ru',
     this.translator = Translator.marian,
+    this.russianSpeech = RussianSpeech.vosk,
     this.originalVolume = 0.18,
     this.duckWhileSpeaking = true,
     this.showFrameOverlay = false,
@@ -67,6 +70,7 @@ class AppSettings {
     this.originalVoice = false,
     this.voiceBank = true,
     this.overlapVoices = false,
+    this.startPaused = true,
     this.hotkeys = defaultHotkeys,
     this.computeDevice = ComputeDevice.auto,
     this.pinned = const {},
@@ -74,6 +78,7 @@ class AppSettings {
 
   /// The combinations a fresh install binds.
   static const defaultHotkeys = {
+    HotkeyAction.togglePause: Hotkey.defaultTogglePause,
     HotkeyAction.pause: Hotkey.defaultPause,
     HotkeyAction.resume: Hotkey.defaultResume,
     HotkeyAction.snapshot: Hotkey.defaultSnapshot,
@@ -90,6 +95,9 @@ class AppSettings {
   /// translator (`dubbingLanguages`).
   final String targetLanguage;
   final Translator translator;
+  final RussianSpeech russianSpeech;
+
+  bool get usesGigaEdge => targetLanguage == 'ru' && russianSpeech == RussianSpeech.gigaEdge;
 
   bool gigaChatFor(String language) => language == 'ru' && translator == Translator.gigaChat;
   bool get usesGigaChat => gigaChatFor(targetLanguage);
@@ -263,11 +271,15 @@ class AppSettings {
   /// on.
   final bool overlapVoices;
 
+  /// «Эфир» готовит модели и ждёт нажатия «Продолжить».
+  final bool startPaused;
+
   /// The system-wide combination bound to each action. An action missing
   /// from it has none: the player removed it, and it is left to its button.
   final Map<HotkeyAction, Hotkey> hotkeys;
 
   /// Pauses and resumes a running session.
+  Hotkey? get togglePauseHotkey => hotkeys[HotkeyAction.togglePause];
   Hotkey? get pauseHotkey => hotkeys[HotkeyAction.pause];
   Hotkey? get resumeHotkey => hotkeys[HotkeyAction.resume];
 
@@ -318,10 +330,15 @@ class AppSettings {
 
   ComputeBackend? backendOverride(ComputeStage stage) => pinned[stage];
 
+  /// GigaAM использует тот же ONNX Runtime, что и синтез. CUDA и Vulkan
+  /// от whisper.cpp для него не подходят. Выбор устройства остаётся отдельным.
+  ComputeStage runtimeStage(ComputeStage stage) =>
+      stage == ComputeStage.recognition && usesGigaAm ? ComputeStage.speech : stage;
+
   /// What a stage will actually run on, given what the machine offers.
   ComputeBackend backendFor(ComputeStage stage, ComputeAvailability availability) =>
       resolveComputeBackend(
-        stage: stage,
+        stage: runtimeStage(stage),
         device: computeDevice,
         availability: availability,
         override: backendOverride(stage),
@@ -401,6 +418,7 @@ class AppSettings {
     bool? captureRouted,
     String? targetLanguage,
     Translator? translator,
+    RussianSpeech? russianSpeech,
     double? originalVolume,
     bool? duckWhileSpeaking,
     bool? showFrameOverlay,
@@ -426,6 +444,7 @@ class AppSettings {
     bool? originalVoice,
     bool? voiceBank,
     bool? overlapVoices,
+    bool? startPaused,
     Map<HotkeyAction, Hotkey>? hotkeys,
     ComputeDevice? computeDevice,
     Map<ComputeStage, ComputeBackend>? pinned,
@@ -433,6 +452,7 @@ class AppSettings {
     captureRouted: captureRouted ?? this.captureRouted,
     targetLanguage: targetLanguage ?? this.targetLanguage,
     translator: translator ?? this.translator,
+    russianSpeech: russianSpeech ?? this.russianSpeech,
     originalVolume: originalVolume ?? this.originalVolume,
     duckWhileSpeaking: duckWhileSpeaking ?? this.duckWhileSpeaking,
     showFrameOverlay: showFrameOverlay ?? this.showFrameOverlay,
@@ -458,6 +478,7 @@ class AppSettings {
     originalVoice: originalVoice ?? this.originalVoice,
     voiceBank: voiceBank ?? this.voiceBank,
     overlapVoices: overlapVoices ?? this.overlapVoices,
+    startPaused: startPaused ?? this.startPaused,
     hotkeys: hotkeys ?? this.hotkeys,
     computeDevice: computeDevice ?? this.computeDevice,
     pinned: pinned ?? this.pinned,

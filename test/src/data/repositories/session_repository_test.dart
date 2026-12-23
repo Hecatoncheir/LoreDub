@@ -41,6 +41,12 @@ void main() {
 
   Future<int> start() => repository.startVoiceFiles(worker);
 
+  test('для настройки клавиши не нужно запускать сеанс', () async {
+    await repository.configurePauseKey('Пауза');
+    expect(engine.pauseKeyLabel, 'Пауза');
+    expect(engine.live, isNull);
+  });
+
   const game = GameProcess(pid: 42, name: 'game.exe', path: r'C:\game.exe');
 
   /// Live dubbing, whose config is written out — the glossary among it —
@@ -316,6 +322,8 @@ void main() {
       engine.starts.single.complete();
       await running;
 
+      expect(engine.live!.capture.startPaused, isTrue);
+      expect(engine.toggleKey, Hotkey.defaultTogglePause);
       expect(engine.hotkeys, 1);
       expect(engine.stops, 0);
     });
@@ -405,6 +413,13 @@ class _SlowEngine extends Fake implements NativeEngineService {
   final starts = <Completer<void>>[];
   int stops = 0;
   int hotkeys = 0;
+  Hotkey? toggleKey;
+  String? pauseKeyLabel;
+
+  @override
+  Future<void> configurePauseKey(String label) async {
+    pauseKeyLabel = label;
+  }
 
   /// The processes turned down, and — when set — the wait that takes.
 
@@ -440,6 +455,7 @@ class _SlowEngine extends Fake implements NativeEngineService {
 
   @override
   void setHotkeys({
+    Hotkey? togglePause,
     Hotkey? pause,
     Hotkey? resume,
     Hotkey? snapshot,
@@ -449,6 +465,7 @@ class _SlowEngine extends Fake implements NativeEngineService {
     String textLanguage = 'en',
   }) {
     hotkeys++;
+    toggleKey = togglePause;
     snapshotKey = snapshot;
     frameKey = frame;
   }

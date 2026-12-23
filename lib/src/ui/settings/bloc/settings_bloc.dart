@@ -25,12 +25,14 @@ class SettingsState extends Equatable {
   const SettingsState({
     this.settings = const AppSettings(),
     this.searchingPython = false,
+    this.configuringPauseKey = false,
     this.rejectedPython = const [],
     this.voiceBankSize = 0,
   });
 
   final AppSettings settings;
   final bool searchingPython;
+  final bool configuringPauseKey;
 
   /// Interpreters the last search turned down, kept so the reason can be
   /// written out in the interface language.
@@ -42,11 +44,13 @@ class SettingsState extends Equatable {
   SettingsState copyWith({
     AppSettings? settings,
     bool? searchingPython,
+    bool? configuringPauseKey,
     List<RejectedPython>? rejectedPython,
     int? voiceBankSize,
   }) => SettingsState(
     settings: settings ?? this.settings,
     searchingPython: searchingPython ?? this.searchingPython,
+    configuringPauseKey: configuringPauseKey ?? this.configuringPauseKey,
     rejectedPython: rejectedPython ?? this.rejectedPython,
     voiceBankSize: voiceBankSize ?? this.voiceBankSize,
   );
@@ -55,6 +59,7 @@ class SettingsState extends Equatable {
   List<Object?> get props => [
     settings,
     searchingPython,
+    configuringPauseKey,
     rejectedPython,
     voiceBankSize,
   ];
@@ -67,8 +72,16 @@ sealed class SettingsEvent extends Equatable {
   List<Object?> get props => const [];
 }
 
-/// The screen is up: the settings are read once whoever asks first, and the
-/// kept voices are counted.
+final class ConfigurePauseKey extends SettingsEvent {
+  const ConfigurePauseKey(this.label);
+
+  final String label;
+
+  @override
+  List<Object?> get props => [label];
+}
+
+/// Первое чтение настроек и подсчёт сохранённых голосов.
 final class SettingsOpened extends SettingsEvent {
   const SettingsOpened();
 }
@@ -173,6 +186,7 @@ class SettingsBloc extends Bloc<SettingsEvent, SettingsState> {
   SettingsBloc(this._session, this._settings, this._errors, this._voiceBank, this._system)
     : super(SettingsState(settings: _settings.settings)) {
     on<SettingsOpened>(_onOpened);
+    on<ConfigurePauseKey>(_configurePauseKey);
     on<_SettingsMoved>((event, emit) => emit(state.copyWith(settings: event.settings)));
     on<SettingsChanged>((event, emit) => _settings.save(event.settings));
     on<TargetLanguageChosen>(
@@ -215,6 +229,18 @@ class SettingsBloc extends Bloc<SettingsEvent, SettingsState> {
   final FailureSink _errors;
   late final StreamSubscription<AppSettings> _written;
   late final StreamSubscription<EngineEvent> _engine;
+
+  Future<void> _configurePauseKey(ConfigurePauseKey event, Emitter<SettingsState> emit) async {
+    if (state.configuringPauseKey) return;
+    emit(state.copyWith(configuringPauseKey: true));
+    try {
+      await _session.configurePauseKey(event.label);
+    } catch (_) {
+      _errors.report(const LoreDubFailure(FailureCode.pauseKeyUnavailable));
+    } finally {
+      if (!emit.isDone) emit(state.copyWith(configuringPauseKey: false));
+    }
+  }
 
   Future<void> _onOpened(SettingsOpened event, Emitter<SettingsState> emit) async {
     // What was read is shown as it is read: the repository's echo of the

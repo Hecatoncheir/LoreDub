@@ -57,12 +57,19 @@ final class SessionStopped extends SessionEvent {
   const SessionStopped();
 }
 
-/// Rests a listening session without tearing it down.
-final class SessionPaused extends SessionEvent {
+sealed class PauseCommand extends SessionEvent {
+  const PauseCommand();
+}
+
+final class PauseToggled extends PauseCommand {
+  const PauseToggled();
+}
+
+final class SessionPaused extends PauseCommand {
   const SessionPaused();
 }
 
-final class SessionResumed extends SessionEvent {
+final class SessionResumed extends PauseCommand {
   const SessionResumed();
 }
 

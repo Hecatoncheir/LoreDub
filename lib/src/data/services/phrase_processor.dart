@@ -13,6 +13,7 @@ import '../../domain/wave_slices.dart';
 import 'engine_session.dart';
 import 'local_inference_service.dart';
 import 'phrase_queue.dart';
+import 'speech_pipeline.dart';
 import 'voice_take.dart';
 
 /// What becomes of one phrase the capture or the screen handed over, in the
@@ -22,8 +23,7 @@ import 'voice_take.dart';
 /// screen, placed among the voices of a scene, or cut where the speaker
 /// changes and recognized, translated and voiced; text off the screen is
 /// translated and voiced. The answer is published only into the run that
-/// asked for it. Phrases reach it one at a time, through the engine's
-/// [PhraseQueue], so a small processor is never asked for two at once.
+/// asked for it. [SpeechPipeline] lets recognition run one phrase ahead.
 class PhraseProcessor {
   PhraseProcessor(
     this._inference, {
@@ -31,6 +31,9 @@ class PhraseProcessor {
     required this._emit,
     required this._take,
     required this._voice,
+    this._pipeline,
+    this._playPart,
+    this._keepSpoken,
     required this._waiting,
     required this._releaseVoiceHeard,
     required this._reportFailure,
@@ -38,6 +41,9 @@ class PhraseProcessor {
   });
 
   final LocalInferenceService _inference;
+  final SpeechPipeline? _pipeline;
+  final void Function(String, String?)? _playPart;
+  final void Function(String)? _keepSpoken;
 
   /// The run of the engine under way, asked afresh at every step: a phrase
   /// outlives the run it began in when a stop lands while it is worked on.
@@ -122,8 +128,16 @@ class PhraseProcessor {
     if (_session == PipelineSession.scene) return _listenForSpeaker(wavePath);
     // Two characters answering each other without a pause land in one
     // segment; each of their halves earns its own recognition and voice.
+    final period = _run()?.listeningPeriod;
     for (final piece in await _splitBySpeaker(wavePath)) {
-      await _recognizeSegment(piece);
+      final pipeline = _pipeline;
+      if (period != _run()?.listeningPeriod) {
+        await _discard(piece);
+      } else if (pipeline != null && _session == PipelineSession.live) {
+        await pipeline.submit((begin) => _recognizeSegment(piece, begin));
+      } else {
+        await _recognizeSegment(piece);
+      }
     }
   }
 
@@ -159,14 +173,32 @@ class PhraseProcessor {
     }
   }
 
-  Future<void> _recognizeSegment(String wavePath) async {
+  Future<void> _recognizeSegment(String wavePath, [Future<void> Function()? begin]) async {
     final started = Stopwatch()..start();
     try {
       final run = _run();
       final config = _active;
       final lines = config?.lines;
       if (run == null || config == null || lines == null) return;
+      final period = run.listeningPeriod;
+      bool current() => period == _run()?.listeningPeriod && !_paused;
+      if (begin != null && !current()) return;
+      var streamed = false;
       final result = await _inference.processSegment(
+        beforeSpeech: () async {
+          await begin?.call();
+          return current();
+        },
+        onPart: _playPart == null
+            ? null
+            : (path, speaker) {
+                streamed = true;
+                if (current()) {
+                  _playPart(path, speaker);
+                } else {
+                  unawaited(_discard(path));
+                }
+              },
         wavePath: wavePath,
         whisperModel: config.worker.models.whisper,
         threads: config.worker.threads,
@@ -179,7 +211,14 @@ class PhraseProcessor {
       );
       if (identical(run, _run())) _publishSpokenLanguage();
       if (result == null) return;
-      await _publish(run, result, started.elapsedMilliseconds, original: '');
+      await _publish(
+        run,
+        period,
+        result,
+        started.elapsedMilliseconds,
+        original: '',
+        streamed: streamed,
+      );
     } catch (error) {
       _reportFailure(error);
     } finally {
@@ -205,6 +244,7 @@ class PhraseProcessor {
         return;
       }
       // Text read in the dubbing language itself is voiced as it is.
+      final period = run.listeningPeriod;
       final result = await _inference.processText(
         spoken,
         // The voice heard as the words appeared, so the worker can place
@@ -215,6 +255,7 @@ class PhraseProcessor {
       );
       await _publish(
         run,
+        period,
         result,
         started.elapsedMilliseconds,
         original: spoken,
@@ -248,14 +289,15 @@ class PhraseProcessor {
 
   Future<void> _publish(
     EngineSession run,
+    Object period,
     InferenceResult result,
     int latencyMs, {
     required String original,
+    bool streamed = false,
     bool snapshot = false,
   }) async {
-    if (!identical(run, _run())) {
-      // Asked for by a run that has ended since: a line nobody is listening
-      // for any longer, or -- a new session up already -- one it never heard.
+    if (period != _run()?.listeningPeriod) {
+      // Перевод относится к уже завершённому диалогу.
       if (result.wavePath case final wave?) unawaited(_discard(wave));
       return;
     }
@@ -304,6 +346,10 @@ class PhraseProcessor {
     // from the transcript rather than wait for the game to say it twice.
     // The worker says who is speaking, so a different character may start
     // while the last one is still talking — when the settings allow it.
-    _voice(wavePath, speaker: result.speaker);
+    if (streamed) {
+      _keepSpoken?.call(wavePath);
+    } else {
+      _voice(wavePath, speaker: result.speaker);
+    }
   }
 }

@@ -3,6 +3,8 @@
 
 #pragma once
 
+#include "startup_audio.h"
+
 #include <atomic>
 #include <cstdint>
 #include <functional>
@@ -35,6 +37,14 @@ class ProcessLoopbackCapture {
   // change made in the middle of a phrase does not read as its end.
   void SetSpeechAttenuation(double factor);
 
+  void BufferUntilReady(bool wait) { startup_.Reset(wait); }
+  void CaptureReady() { startup_.Ready(); }
+
+  void SetPaused(bool paused) {
+    paused_.store(paused);
+    if (paused) discard_phrase_.store(true);
+  }
+
   // Holds the recording open: while set, what is captured is one take,
   // ended by nothing but this being cleared. The card being recorded on the
   // characters screen wants everything the player heard between pressing
@@ -52,6 +62,9 @@ class ProcessLoopbackCapture {
                      std::wstring output_directory,
                      SegmentCallback on_segment, ErrorCallback on_error);
 
+  capture::StartupAudio startup_;
+  std::atomic<bool> paused_{false};
+  std::atomic<bool> discard_phrase_{false};
   std::atomic<bool> stopping_{false};
   std::atomic<bool> holding_{false};
   std::atomic<size_t> held_samples_{0};

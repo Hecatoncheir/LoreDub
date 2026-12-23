@@ -55,10 +55,8 @@ class SettingsPanel extends StatelessWidget {
             ),
             const SizedBox(height: SettingsLayout.cardGap),
             ThemeCard(settings: settings),
-            if (Theme.of(context).platform != TargetPlatform.linux) ...[
-              const SizedBox(height: SettingsLayout.cardGap),
-              HotkeysCard(settings: settings, running: running),
-            ],
+            const SizedBox(height: SettingsLayout.cardGap),
+            HotkeysCard(settings: settings, running: running),
             const SizedBox(height: SettingsLayout.groupGap),
             ModuleLabel(number: '02', label: l10n.settingsGroupCompute),
             const SizedBox(height: SettingsLayout.cardGap),

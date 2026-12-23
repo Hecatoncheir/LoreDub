@@ -6,6 +6,7 @@
 // state put on the screen without the load that would produce it, and the
 // scrollers the pages are driven through.
 
+import 'package:flutter/foundation.dart' show defaultTargetPlatform;
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
@@ -156,7 +157,7 @@ Future<void> pumpDashboard(WidgetTester tester, StagedDashboard cubits, Size siz
   addTearDown(tester.view.resetDevicePixelRatio);
   await tester.pumpWidget(
     MaterialApp(
-      theme: AppTheme.light,
+      theme: AppTheme.light.copyWith(platform: defaultTargetPlatform),
       locale: const Locale(defaultInterfaceLanguage),
       supportedLocales: AppLocalizations.supportedLocales,
       localizationsDelegates: AppLocalizations.localizationsDelegates,
@@ -192,12 +193,16 @@ Finder modelsScroller() => pageScroller('modelsList');
 
 Finder glossaryScroller() => pageScroller('glossaryList');
 
-Future<void> pumpLoreDub(WidgetTester tester, Size size) async {
+Future<void> pumpLoreDub(
+  WidgetTester tester,
+  Size size, {
+  Map<String, Object> preferences = const {},
+}) async {
   tester.view.physicalSize = size;
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.resetPhysicalSize);
   addTearDown(tester.view.resetDevicePixelRatio);
-  SharedPreferences.setMockInitialValues({});
+  SharedPreferences.setMockInitialValues(preferences);
   await tester.pumpWidget(LoreDubBootstrap(native: MemoryNative()));
   await tester.pump();
 }

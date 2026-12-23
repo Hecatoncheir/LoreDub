@@ -47,7 +47,7 @@ class NodeInspectorFields extends StatelessWidget {
     ),
     PipelineNodeKind.voice => switch (node.scheme) {
       PipelineScheme.live => VoiceNodeFields(facts: facts, availability: availability),
-      PipelineScheme.screen => ScreenVoiceNodeFields(facts: facts),
+      PipelineScheme.screen => ScreenVoiceNodeFields(facts: facts, availability: availability),
     },
     PipelineNodeKind.mix => MixNodeFields(facts: facts, scheme: node.scheme),
     PipelineNodeKind.output => OutputNodeFields(facts: facts),

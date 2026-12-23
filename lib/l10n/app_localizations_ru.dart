@@ -10,6 +10,77 @@ class AppLocalizationsRu extends AppLocalizations {
   AppLocalizationsRu([String locale = 'ru']) : super(locale);
 
   @override
+  String get presetTitle => 'Готовые наборы · Английский → Русский';
+
+  @override
+  String get presetCpuNote => 'Все этапы набора работают на процессоре. Пакеты CUDA не нужны.';
+
+  @override
+  String get presetNoGpu => 'CUDA недоступна. Этот набор будет работать на CPU.';
+
+  @override
+  String get presetVulkanNote => 'Whisper использует Vulkan. Остальные этапы работают на CPU.';
+
+  @override
+  String get presetNote =>
+      'На NVIDIA будет использоваться CUDA. Недостающие компоненты ускорения входят в размер загрузки.';
+
+  @override
+  String get presetGigaEdge => 'GigaEdge + WeSpeaker · Рекомендуем';
+
+  @override
+  String get presetFast => 'Скорость';
+
+  @override
+  String get presetAccurate => 'Качество распознавания';
+
+  @override
+  String get presetCharacters => 'Тембры персонажей';
+
+  @override
+  String get presetLora => 'Персонажи с LoRA';
+
+  @override
+  String get presetFastNote => 'Быстрые диалоги без переноса тембра. GigaAM-v4 → Marian → Vosk.';
+
+  @override
+  String get presetAccurateNote =>
+      'Для сложной речи. Whisper Small → Marian → Vosk. Распознавание займёт больше времени.';
+
+  @override
+  String get presetCharactersNote =>
+      'GigaAM-v4 → Marian → Vosk и OpenVoice. Узнаёт персонажей и переносит тембр.';
+
+  @override
+  String get presetLoraNote =>
+      'GigaAM-v4 → Marian → OmniVoice с LoRA. Для остальных голосов — Vosk и OpenVoice. Обучите LoRA на карточке персонажа. На CPU озвучка может отставать.';
+
+  @override
+  String get presetApply => 'Применить набор';
+
+  @override
+  String get presetDownload => 'Скачать и применить';
+
+  @override
+  String get presetApplied => 'Набор применён';
+
+  @override
+  String get presetInterrupted =>
+      'Установка не завершена. Проверьте загрузки ниже и повторите попытку.';
+
+  @override
+  String get presetInUse => 'Модели готовы. Остановите перевод и примените набор.';
+
+  @override
+  String get presetInstalling => 'Устанавливаем модели…';
+
+  @override
+  String get characterAdapterButton => 'Выбрать голос или обучить LoRA';
+
+  @override
+  String get listenTrainingClip => 'Прослушать реплику для обучения';
+
+  @override
   String get appTitle => 'LoreDub';
 
   @override
@@ -38,7 +109,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get gigaAmNote =>
-      'Английская речь → русский перевод. Распознавание CTC INT8 на CPU. При выборе устанавливается эта пара языков.';
+      'GigaAM-v4 распознаёт английскую речь. Выбор модели задаёт перевод с английского на русский.';
 
   @override
   String get omniVoiceNote =>
@@ -804,10 +875,31 @@ class AppLocalizationsRu extends AppLocalizations {
       'Работают, пока идёт «Эфир» или «Экран», даже когда на экране игра; назначенное сочетание тогда до игры не доходит. Клавиши выделения и рамки держат нажатыми, пока обводят область мышью.';
 
   @override
+  String get startPaused => 'Запускать «Эфир» на паузе';
+
+  @override
+  String get startPausedNote =>
+      'Если включено, модели загрузятся заранее, а перевод начнётся по кнопке «Продолжить» или горячей клавише. На паузе речь не записывается.';
+
+  @override
+  String get hotkeyTogglePause => 'Пауза / продолжить';
+
+  @override
+  String get configurePauseKey => 'Настроить клавишу в игре';
+
+  @override
+  String get linuxPauseNote =>
+      'Выберите в системном окне сочетание для паузы и продолжения перевода. Оно действует в «Эфире».';
+
+  @override
+  String get pauseKeyUnavailable =>
+      'Не удалось настроить горячую клавишу в Linux. Управлять паузой можно в «Эфире», на схеме или в настройках.';
+
+  @override
   String get hotkeyPause => 'Пауза';
 
   @override
-  String get hotkeyResume => 'Восстановление';
+  String get hotkeyResume => 'Продолжить';
 
   @override
   String get hotkeySnapshot => 'Выделение области';
@@ -1001,14 +1093,18 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get sectionRecognitionNote =>
-      'Whisper переводит речь любого языка в английский текст. Нужна одна модель — чем больше, тем точнее и медленнее.';
+      'Выберите одну модель. GigaAM-v4 распознаёт английскую речь. Для перевода текста на русский выберите Marian или GigaChat.';
 
   @override
   String get sectionLanguages => 'ЯЗЫКИ ОЗВУЧКИ';
 
   @override
   String get sectionLanguagesNote =>
-      'Переводчик и голос скачиваются и удаляются вместе. Английскому переводчик не нужен: whisper и так отдаёт английский, что бы ни говорила игра. Остальные языки ушли вместе с голосами, лицензия которых запрещала коммерческое использование.';
+      'Выберите синтезатор русской речи. Для переноса тембра в GigaEdge нужны OpenVoice и запись на карточке персонажа.';
+
+  @override
+  String get presetGigaEdgeNote =>
+      'GigaAM-v4 → Marian → GigaEdge TTS. WeSpeaker узнаёт персонажа по записи на карточке. OpenVoice переносит его тембр. При сомнении звучит обычный голос GigaEdge.';
 
   @override
   String get modelPartTranslation => 'перевод';
@@ -1782,7 +1878,7 @@ class AppLocalizationsRu extends AppLocalizations {
   String get runtimeServesWhisper => 'распознавание';
 
   @override
-  String get runtimeServesTorch => 'перевод, озвучка и OpenVoice';
+  String get runtimeServesTorch => 'GigaAM, перевод, озвучка, WeSpeaker и OpenVoice';
 
   @override
   String get runtimeHintInUse => 'Сейчас используется';
@@ -1812,7 +1908,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get computeSpeechNote =>
-      'Vosk на видеокарте быстрее только на повторах: фраза, уже звучавшая, читается за 0,3 с, а каждая реплика новой длины — около 1,9 с, потому что cuDNN заново строит план свёртки. На процессоре реплика занимает 0,4–1,3 с. Для видеокарты нужен тот же CUDA-рантайм, что и для перевода.';
+      'Готовность CUDA зависит от драйвера и пакетов ускорения. На схеме во время работы показано устройство каждого этапа. Vulkan поддерживается только в Whisper.';
 
   @override
   String failureRuntimeIncomplete(String detail) {

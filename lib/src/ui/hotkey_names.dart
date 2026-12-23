@@ -6,6 +6,7 @@ import '../domain/hotkey.dart';
 
 /// What [action] is called in the interface.
 String hotkeyActionName(AppLocalizations l10n, HotkeyAction action) => switch (action) {
+  HotkeyAction.togglePause => l10n.hotkeyTogglePause,
   HotkeyAction.pause => l10n.hotkeyPause,
   HotkeyAction.resume => l10n.hotkeyResume,
   HotkeyAction.snapshot => l10n.hotkeySnapshot,

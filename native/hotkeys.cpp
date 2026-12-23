@@ -17,6 +17,7 @@ constexpr int kResumeHotkey = 2;
 constexpr int kSnapshotHotkey = 3;
 constexpr int kFrameHotkey = 4;
 constexpr int kFrameOverlayHotkey = 5;
+constexpr int kTogglePauseHotkey = 6;
 
 // Registers one combination, or says which action another program holds it
 // for. A zero key leaves the action unbound.
@@ -28,6 +29,7 @@ bool RegisterAction(int id, uint32_t key, uint32_t modifiers, const char* action
 }
 
 void PushHotkeyPress(uintptr_t id) {
+  if (id == kTogglePauseHotkey) EventJson("hotkey").Text("action", "togglePause").Push();
   if (id == kPauseHotkey) EventJson("hotkey").Text("action", "pause").Push();
   if (id == kResumeHotkey) EventJson("hotkey").Text("action", "resume").Push();
   // The frame is drawn on the application's say-so, not the key's: it knows
@@ -100,6 +102,8 @@ void HotkeyThread::Loop(HotkeyConfig config, std::promise<void>* ready) {
   // outside cannot arrive before there is a queue to receive it.
   PeekMessageW(&message, nullptr, WM_USER, WM_USER, PM_NOREMOVE);
   thread_id_ = GetCurrentThreadId();
+  const bool toggle_ok = RegisterAction(kTogglePauseHotkey, config.toggle_pause_key,
+                                        config.toggle_pause_modifiers, "togglePause");
   const bool pause_ok =
       RegisterAction(kPauseHotkey, config.pause_key, config.pause_modifiers, "pause");
   const bool resume_ok =
@@ -126,6 +130,7 @@ void HotkeyThread::Loop(HotkeyConfig config, std::promise<void>* ready) {
     }
     PushHotkeyPress(static_cast<uintptr_t>(message.wParam));
   }
+  if (toggle_ok) UnregisterHotKey(nullptr, kTogglePauseHotkey);
   if (pause_ok) UnregisterHotKey(nullptr, kPauseHotkey);
   if (resume_ok) UnregisterHotKey(nullptr, kResumeHotkey);
   if (snapshot_ok) UnregisterHotKey(nullptr, kSnapshotHotkey);

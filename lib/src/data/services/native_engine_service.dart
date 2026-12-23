@@ -20,8 +20,10 @@ import '../../domain/session_config.dart';
 import '../../domain/pipeline_state.dart';
 import '../../domain/monitor_layout.dart';
 import '../../domain/voice_files.dart';
+import 'linux_pause_shortcut.dart';
 import 'local_inference_service.dart';
 import 'phrase_queue.dart';
+import 'speech_pipeline.dart';
 import 'playback_scheduler.dart';
 import 'worker_arguments.dart';
 import 'voice_take.dart';
@@ -38,6 +40,7 @@ typedef WorkDirectoryProvider = Future<Directory> Function();
 class NativeEngineService {
   NativeEngineService({
     LocalInferenceService? inference,
+    this.useLinuxShortcuts = false,
     this._native = const NativeBridge(),
     WorkDirectoryProvider? workDirectory,
   }) : _inference = inference ?? LocalInferenceService(),
@@ -51,6 +54,8 @@ class NativeEngineService {
   final _events = StreamController<EngineEvent>.broadcast();
   final LocalInferenceService _inference;
   final NativeBridge _native;
+  final bool useLinuxShortcuts;
+  LinuxPauseShortcut? _pauseKey;
   final WorkDirectoryProvider _workDirectory;
   Timer? _pollTimer;
   late final _phrases = PhraseQueue(process: _processor.process);
@@ -61,6 +66,9 @@ class NativeEngineService {
     run: () => _run,
     emit: _events.add,
     take: _take,
+    pipeline: SpeechPipeline(),
+    keepSpoken: _keepSpoken,
+    playPart: (path, speaker) => _playback.add(path, speaker: speaker),
     voice: (wavePath, {speaker}) {
       // Kept after it has sounded, so the player can hear the line again
       // from the transcript rather than wait for the game to say it twice.
@@ -171,19 +179,42 @@ class NativeEngineService {
   Future<void> start(LiveSessionConfig config) => _startSession(config, (start) async {
     _playback.maxVoices = config.lines.overlapVoices ? overlappingVoices : 1;
     await _removeStaleAudio(start);
-    await _bringUpWorker(
-      start,
-      () => _load(config.worker, requiresWhisper: config.worker.models.gigaAm == null),
-    );
+    _pollTimer?.cancel();
+    _pollTimer = null;
+    await Future.wait([
+      _bringUpWorker(
+        start,
+        () => _load(config.worker, requiresWhisper: config.worker.models.gigaAm == null),
+      ),
+      _captureWhileLoading(start, config),
+    ], eagerError: true);
+    _throwIfSuperseded(start);
     _reportWorkerUp(start, {
-      if (config.worker.models.gigaAm != null) 'recognition': ComputeBackend.cpu,
+      if (config.worker.models.gigaAm != null) 'recognition': _inference.recognitionBackend,
       if (!config.worker.models.gigaChat) 'translation': _inference.translationBackend,
       'speech': _inference.speechBackend,
       'voiceConversion': _inference.voiceConversionBackend,
     });
-    _beginCapture(start, config, captureDirectory: await _captureDirectory(start));
+    _native.captureReady();
+    _run!.running = true;
+    _pollRegularly();
     _ducker.begin(config);
+    if (useLinuxShortcuts) unawaited(_restorePauseKey());
   });
+
+  Future<void> _captureWhileLoading(int start, LiveSessionConfig config) async {
+    final directory = await _captureDirectory(start);
+    _throwIfSuperseded(start);
+    final capture = config.capture;
+    _throwIfError(
+      _native.start(
+        jsonEncode({
+          ...capture.toNativeJson(captureDirectory: directory),
+          if (!capture.startPaused) 'bufferUntilReady': 1,
+        }),
+      ),
+    );
+  }
 
   /// Loads the translator and the voice for the screen session, and starts
   /// the capture that reads the subtitle frame.
@@ -200,6 +231,8 @@ class NativeEngineService {
     _reportWorkerUp(start, {
       if (!config.worker.models.gigaChat) 'translation': _inference.translationBackend,
       'speech': _inference.speechBackend,
+      if (config.worker.models.converter != null)
+        'voiceConversion': _inference.voiceConversionBackend,
     });
     // A capture directory only where the game is listened to as well:
     // reading the screen alone cuts no sound into files, and the native
@@ -357,7 +390,12 @@ class NativeEngineService {
     try {
       await steps(start);
     } catch (_) {
-      if (_workerOf == start) await _endWorker();
+      if (start == _starts && config is LiveSessionConfig) {
+        // Ошибка любой ветки отменяет запуск второй, включая ещё открываемый захват.
+        await stop();
+      } else if (_workerOf == start) {
+        await _endWorker();
+      }
       rethrow;
     }
   }
@@ -513,6 +551,7 @@ class NativeEngineService {
   /// What a stop clears on this side of the library, whatever the library
   /// said about its own.
   void _endSessionHere() {
+    _releasePauseKey();
     _pollTimer?.cancel();
     _pollTimer = null;
     for (final phrase in _phrases.clear()) {
@@ -534,9 +573,9 @@ class NativeEngineService {
   /// worker keeps its models and resuming costs no startup.
   void setPaused(bool paused) {
     final run = _run;
-    if (run == null || !run.running) return;
-    run.paused = paused;
+    if (run == null || !run.running || run.paused == paused) return;
     _throwIfError(_native.setPaused(paused: paused));
+    run.paused = paused;
     if (!paused) return _ducker.resume();
     // Nothing heard before the pause is voiced after it.
     for (final phrase in _phrases.clear()) {
@@ -546,8 +585,29 @@ class NativeEngineService {
     for (final wavePath in _playback.clear()) {
       unawaited(_deleteIfPresent(wavePath));
     }
+    if (_playback.playing > 0) _native.stopWave();
     // The game plays at its own volume while dubbing rests.
     _ducker.rest();
+  }
+
+  LinuxPauseShortcut _linuxPauseKey() => _pauseKey ??= LinuxPauseShortcut(() {
+    if (_active is LiveSessionConfig) _events.add(const HotkeyPressed(HotkeyAction.togglePause));
+  });
+
+  Future<void> configurePauseKey(String label) => _linuxPauseKey().configure(label);
+
+  Future<void> _restorePauseKey() async {
+    try {
+      await _linuxPauseKey().restore();
+    } catch (_) {
+      // Рабочий стол может не поддерживать портал. Кнопки паузы доступны всегда.
+    }
+  }
+
+  void _releasePauseKey() {
+    final key = _pauseKey;
+    _pauseKey = null;
+    unawaited(key?.close());
   }
 
   /// Registers the system-wide combinations that pause and resume the
@@ -561,6 +621,7 @@ class NativeEngineService {
   /// the process whose window the subtitle frame is measured against: zero
   /// leaves that key unbound, there being nothing to measure it in.
   void setHotkeys({
+    Hotkey? togglePause,
     Hotkey? pause,
     Hotkey? resume,
     Hotkey? snapshot,
@@ -571,6 +632,8 @@ class NativeEngineService {
   }) {
     final config = jsonEncode({
       'snapshotLanguage': textLanguage,
+      'togglePauseKey': togglePause?.keyCode ?? 0,
+      'togglePauseModifiers': togglePause?.modifiers ?? 0,
       'pauseKey': pause?.keyCode ?? 0,
       'pauseModifiers': pause?.modifiers ?? 0,
       'resumeKey': resume?.keyCode ?? 0,
@@ -730,10 +793,9 @@ class NativeEngineService {
     _events.add(SubtitleFrameMoved(region));
   }
 
-  /// An area of the screen the player selected by hand. Read even while the
-  /// dubbing rests: it was asked for, not overheard.
+  /// На паузе «Эфира» не переводим и выделенные вручную фрагменты.
   void _onSnapshotText(Map<String, Object?> event) {
-    if (_active == null) return;
+    if (_active == null || (_session == PipelineSession.live && _paused)) return;
     // OCR reports the lines on screen apart; the translator wants prose.
     final text = (event['text'] as String? ?? '').split(RegExp(r'\s+')).join(' ').trim();
     if (text.isNotEmpty) _phrases.add(PendingPhrase.text(text, snapshot: true));
@@ -766,6 +828,8 @@ class NativeEngineService {
       if (_active != null) await _playInIsolate(wavePath);
     } catch (error) {
       _reportFailure(error);
+    } finally {
+      if (!_spoken.contains(wavePath)) await _deleteIfPresent(wavePath);
     }
   }
 
@@ -814,6 +878,7 @@ class NativeEngineService {
     // A start still on its way has nobody left to start for.
     _starts++;
     _pollTimer?.cancel();
+    _releasePauseKey();
     _native.stop();
     unawaited(_endWorker());
     unawaited(_events.close());
@@ -839,6 +904,7 @@ EngineEvent? fromNativeEvent(Map<String, Object?> event, {PipelineSession? sessi
       'state' => SessionStateChanged(
         status: switch (event['state']) {
           'listening' => PipelineStatus.listening,
+          'paused' => PipelineStatus.paused,
           'starting' => PipelineStatus.starting,
           _ => PipelineStatus.idle,
         },

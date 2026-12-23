@@ -32,6 +32,9 @@ LoreDubFailure nativeCallFailed(int code, String message) =>
 class NativeBridge {
   const NativeBridge();
 
+  /// Разрешает передать модели первые реплики, накопленные во время загрузки.
+  void captureReady() => ld_capture_ready();
+
   /// `ld_start`, given the capture as the JSON it crosses the boundary as.
   int start(String configJson) => _withString(configJson, (config) => ld_start(config));
 

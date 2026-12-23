@@ -13,8 +13,12 @@ class DownloadsState extends Equatable {
     this.modelDirectoryPath = '',
     this.runtimeDirectoryPath = '',
     this.stopping = const {},
+    this.presetStatus = PresetStatus.idle,
+    this.requestedPreset,
   });
 
+  final PresetStatus presetStatus;
+  final DubbingPreset? requestedPreset;
   final List<ModelInstallState> models;
   final List<RuntimeInstallState> runtimes;
 
@@ -40,6 +44,21 @@ class DownloadsState extends Equatable {
   /// only when something lands or is removed.
   InstalledPackages get installed =>
       InstalledPackages(models: installedModelIds, runtimes: availability.installedRuntimes);
+
+  /// Пакеты GPU для указанного набора. whisper.cpp устанавливается отдельно
+  /// только для набора с Whisper и только при наличии сборки под эту ОС.
+  List<RuntimeInstallState> presetRuntimes(DubbingPreset preset, ComputeDevice device) {
+    if (device == ComputeDevice.cpu || !availability.supportsHardware(ComputeBackend.cuda)) {
+      return const [];
+    }
+    return [
+      for (final row in runtimes)
+        if (!row.installed &&
+            (row.package.id == torchCudaRuntimeId ||
+                (row.package.id == whisperCudaRuntimeId && preset == DubbingPreset.accurate)))
+          row,
+    ];
+  }
 
   /// Whether the interface should offer this choice at all.
   bool isBackendOffered(ComputeStage stage, ComputeBackend backend) =>
@@ -93,6 +112,8 @@ class DownloadsState extends Equatable {
     String? modelDirectoryPath,
     String? runtimeDirectoryPath,
     Set<String>? stopping,
+    PresetStatus? presetStatus,
+    DubbingPreset? requestedPreset,
   }) => DownloadsState(
     models: models ?? this.models,
     runtimes: runtimes ?? this.runtimes,
@@ -100,6 +121,8 @@ class DownloadsState extends Equatable {
     modelDirectoryPath: modelDirectoryPath ?? this.modelDirectoryPath,
     runtimeDirectoryPath: runtimeDirectoryPath ?? this.runtimeDirectoryPath,
     stopping: stopping ?? this.stopping,
+    presetStatus: presetStatus ?? this.presetStatus,
+    requestedPreset: requestedPreset ?? this.requestedPreset,
   );
 
   @override
@@ -110,5 +133,9 @@ class DownloadsState extends Equatable {
     modelDirectoryPath,
     runtimeDirectoryPath,
     stopping,
+    presetStatus,
+    requestedPreset,
   ];
 }
+
+enum PresetStatus { idle, installing, applied, interrupted, inUse }

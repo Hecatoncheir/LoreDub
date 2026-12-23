@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: MIT
 
 import 'dart:async';
+import 'dart:io';
 
 import 'data/repositories/cast_repository.dart';
 import 'data/repositories/glossary_repository.dart';
@@ -66,6 +67,7 @@ class AppComposition {
   late final engine = NativeEngineService(
     inference: LocalInferenceService(),
     native: _native,
+    useLinuxShortcuts: Platform.isLinux && identical(_native, const NativeBridge()),
   );
 
   /// One settings file, read and published in one place: everything that

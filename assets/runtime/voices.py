@@ -379,7 +379,11 @@ def load_voice(path, threads, device):
     `dictionary`. Both are named by their first file, `model.onnx`, so the
     name says nothing.
     """
+    from gigaedge import SPEAKER_MODEL, GigaEdgeVoice
+
     directory = pathlib.Path(path)
+    if directory.name == SPEAKER_MODEL:
+        return GigaEdgeVoice(directory, threads, device)
     directory = directory.parent if directory.suffix == ".onnx" else directory
     if (directory / "voices.bin").is_file():
         from kokoro_voice import KokoroVoice

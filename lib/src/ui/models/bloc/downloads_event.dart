@@ -10,6 +10,15 @@ sealed class DownloadsEvent extends Equatable {
   List<Object?> get props => const [];
 }
 
+final class PresetRequested extends DownloadsEvent {
+  const PresetRequested(this.preset, {this.device = ComputeDevice.gpu});
+  final DubbingPreset preset;
+  final ComputeDevice device;
+
+  @override
+  List<Object?> get props => [preset, device];
+}
+
 /// Fetches a model package, or resumes one that was paused.
 final class ModelInstallAsked extends DownloadsEvent {
   const ModelInstallAsked(this.install);

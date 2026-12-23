@@ -41,7 +41,13 @@ class StageBackendTable extends StatelessWidget {
                 SizedBox(
                   width: 104,
                   child: Text(
-                    computeStageName(l10n, stage),
+                    switch (stage) {
+                      ComputeStage.recognition when settings.usesGigaAm => 'GigaAM-v4',
+                      ComputeStage.speech when settings.usesGigaEdge => 'GigaEdge',
+                      ComputeStage.voiceConversion when settings.usesGigaEdge =>
+                        'WeSpeaker + OpenVoice',
+                      _ => computeStageName(l10n, stage),
+                    },
                     style: const TextStyle(fontWeight: FontWeight.w600),
                   ),
                 ),
@@ -56,7 +62,7 @@ class StageBackendTable extends StatelessWidget {
                         running: pipeline.running,
                         status: stageBackendStatus(
                           downloads,
-                          stage,
+                          settings.runtimeStage(stage),
                           backend,
                           selected: pipeline.backendFor(stage, settings, downloads.availability),
                         ),

@@ -15,6 +15,8 @@ app="$XDG_DATA_HOME/LoreDub"
 test -s "$XDG_DATA_HOME/applications/io.github.hecatoncheir.lore_dub.desktop"
 test ! -f "$app/data/flutter_assets/kernel_blob.bin"
 python="$app/runtime/python/bin/python3"
+test -x "$app/runtime/gigaedge/loredub_edge"
+ldd "$app/runtime/gigaedge/loredub_edge" | grep -F "$app/runtime/gigaedge/libonnxruntime.so.1"
 "$app/runtime/whisper/whisper-cli" --help > /dev/null 2>&1
 "$python" -I -m unittest discover -s test/runtime
 "$python" -I "$app/data/flutter_assets/assets/runtime/inference_worker.py" \

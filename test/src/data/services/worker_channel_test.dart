@@ -22,6 +22,28 @@ void main() {
       jsonDecode(line) as Map<String, Object?>,
   ];
 
+  test('части приходят до ответа, другой запрос может завершиться раньше', () async {
+    final parts = <String>[];
+    final result = channel.request(
+      written,
+      {'text': 'A'},
+      timeout: const Duration(seconds: 1),
+      onPart: (path, speaker) => parts.add('$speaker:$path'),
+    );
+    final next = channel.request(written, {
+      'recognize': 'x.wav',
+    }, timeout: const Duration(seconds: 1));
+    expect(sent().first['stream'], isTrue);
+    const part = {'type': 'speechPart', 'id': 1, 'wave': 'p.wav', 'speaker': 'a'};
+    channel.answer(part);
+    channel.answer({'id': 2, 'text': 'Next'});
+    expect((await next)['text'], 'Next');
+    channel.answer({'id': 1, 'wave': 'full.wav'});
+    channel.answer(part);
+    expect((await result)['wave'], 'full.wav');
+    expect(parts, ['a:p.wav']);
+  });
+
   Matcher failsWith(FailureCode code, {Object? detail}) => throwsA(
     isA<LoreDubFailure>()
         .having((failure) => failure.code, 'code', code)

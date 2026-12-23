@@ -10,6 +10,7 @@ import 'package:lore_dub/src/data/services/settings_service.dart';
 import 'package:lore_dub/src/domain/app_settings.dart';
 import 'package:lore_dub/src/domain/compute_device.dart';
 import 'package:lore_dub/src/domain/engine_event.dart';
+import 'package:lore_dub/src/domain/failure.dart';
 import 'package:lore_dub/src/domain/pipeline_state.dart';
 import 'package:lore_dub/src/ui/settings/bloc/settings_bloc.dart';
 import 'package:lore_dub/src/ui/shell/bloc/failure_cubit.dart';
@@ -41,6 +42,18 @@ void main() {
   });
 
   SettingsBloc build() => SettingsBloc(engine, settings, banner, bank, machine);
+
+  blocTest<SettingsBloc, SettingsState>(
+    'ошибка портала не блокирует повторную настройку клавиши',
+    build: build,
+    act: (bloc) => bloc.add(const ConfigurePauseKey('Пауза')),
+    expect: () => [
+      const SettingsState(configuringPauseKey: true),
+      const SettingsState(),
+    ],
+    verify: (_) =>
+        expect((banner.reported as LoreDubFailure).code, FailureCode.pauseKeyUnavailable),
+  );
 
   blocTest<SettingsBloc, SettingsState>(
     'reads the settings once and counts the kept voices as the screen opens',

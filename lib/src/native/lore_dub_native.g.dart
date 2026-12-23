@@ -20,6 +20,10 @@ import 'package:meta/meta.dart' as meta;
 external int ld_abi_version();
 
 @meta.RecordUse()
+@ffi.Native<ffi.Void Function()>()
+external void ld_capture_ready();
+
+@meta.RecordUse()
 @ffi.Native<ffi.Int32 Function(ffi.Pointer<ffi.Char>, ffi.Pointer<ffi.Char>)>()
 external int ld_decode_audio(
   ffi.Pointer<ffi.Char> utf8_path,

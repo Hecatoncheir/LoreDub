@@ -7,6 +7,8 @@ import 'package:flutter/gestures.dart' show PointerDeviceKind;
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lore_dub/src/domain/app_settings.dart';
+import 'package:lore_dub/src/domain/compute_device.dart';
+import 'package:lore_dub/src/domain/dubbing_preset.dart';
 import 'package:lore_dub/src/domain/capture_sources.dart';
 import 'package:lore_dub/src/domain/character.dart';
 import 'package:lore_dub/src/domain/game_process.dart';
@@ -88,6 +90,30 @@ void main() {
       await tester.pump();
       return cubits;
     }
+
+    testWidgets('схема показывает модели и меняет CUDA на CPU при смене устройства', (
+      tester,
+    ) async {
+      final settings = DubbingPreset.recommended.apply(const AppSettings());
+      final cubits = await pumpGraph(tester, settings: settings);
+      cubits.stageInstalled(
+        models: catalogue(),
+        availability: const ComputeAvailability(
+          adapters: [GraphicsAdapter(name: 'NVIDIA', vendor: GraphicsVendor.nvidia)],
+          cudaDriver: true,
+          installedRuntimes: {'torch-cuda'},
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('GigaAM-v4'), findsOneWidget);
+      expect(find.text('GigaEdge TTS'), findsOneWidget);
+      expect(find.text('WeSpeaker + OpenVoice'), findsOneWidget);
+      expect(find.text('CUDA'), findsAtLeastNWidgets(3));
+      await cubits.settingsRepository.save(settings.withComputeDevice(ComputeDevice.cpu));
+      await tester.pumpAndSettle();
+      expect(find.text('CPU'), findsAtLeastNWidgets(3));
+      expect(find.text('CUDA'), findsNothing);
+    });
 
     testWidgets('draws the stages of the pipeline as nodes', (tester) async {
       await pumpGraph(tester);

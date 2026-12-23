@@ -105,8 +105,11 @@ class WorkerProcess {
   }
 
   /// Writes [body] as one request and answers with the reply.
-  Future<Map<String, Object?>> request(Map<String, Object?> body, {required Duration timeout}) =>
-      _channel.request(_process.stdin, body, timeout: timeout);
+  Future<Map<String, Object?>> request(
+    Map<String, Object?> body, {
+    required Duration timeout,
+    void Function(String, String?)? onPart,
+  }) => _channel.request(_process.stdin, body, timeout: timeout, onPart: onPart);
 
   /// Fails whoever waits on the worker and takes it down, waiting for it to
   /// go so the next one starts on a machine this one has finished with: the
