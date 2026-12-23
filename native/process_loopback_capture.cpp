@@ -28,9 +28,6 @@ using Microsoft::WRL::ClassicCom;
 
 using capture::kSampleRate;
 
-constexpr uint16_t kChannels = 1;
-constexpr uint16_t kBitsPerSample = 16;
-
 // A handle closed when it goes out of scope, so an early return cannot leak
 // one -- the thread below used to close its two in three places.
 class UniqueHandle {
@@ -160,10 +157,10 @@ HRESULT ActivateLoopbackClient(uint32_t process_id, bool exclude_process_tree,
   client = handler->client();
   WAVEFORMATEX format{};
   format.wFormatTag = WAVE_FORMAT_PCM;
-  format.nChannels = kChannels;
+  format.nChannels = wave_file::kChannels;
   format.nSamplesPerSec = kSampleRate;
-  format.wBitsPerSample = kBitsPerSample;
-  format.nBlockAlign = kChannels * kBitsPerSample / 8;
+  format.wBitsPerSample = wave_file::kBitsPerSample;
+  format.nBlockAlign = wave_file::kBlockAlign;
   format.nAvgBytesPerSec = kSampleRate * format.nBlockAlign;
   result = client->Initialize(AUDCLNT_SHAREMODE_SHARED,
                               AUDCLNT_STREAMFLAGS_LOOPBACK | AUDCLNT_STREAMFLAGS_EVENTCALLBACK |
