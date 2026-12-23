@@ -985,15 +985,15 @@ of a session costs extra while the language is detected, and the first run
 after switching to CUDA took 23 s while the driver built its kernel cache — a
 one-off.
 
-AMD and Intel cards are left with Vulkan, but no official Windows build of
-`whisper.cpp` with Vulkan exists, so `scripts/prepare_windows_runtime.ps1`
-compiles one (`-DGGML_VULKAN=ON`). That needs the Vulkan SDK and CMake on the
-build machine; without them the step is skipped with a warning, and
-`-RequireVulkan` turns that skip into an error, which is what a release build
-wants. The resulting binary is small and ships in the installer, so there is
-nothing to download for it. In a copy built without it the Vulkan cell of the
-Whisper row is faded, and its tooltip says why: there is nowhere to fetch that
-build from, it comes with the installer or not at all.
+On Windows, Whisper can use Vulkan for speech recognition on compatible
+AMD and Intel GPUs. The installer includes the Vulkan build of `whisper.cpp`.
+Users need a graphics driver with Vulkan support. Translation and speech
+synthesis do not use Vulkan.
+
+Tagged Windows builds require CMake and the Vulkan SDK. Set `VULKAN_SDK` to
+the SDK directory. GitHub Actions installs the SDK automatically. Before
+publishing, CI installs LoreDub, checks for `runtime\whisper-vulkan\ggml-vulkan.dll`
+and runs `whisper-cli.exe --help`. Local builds without a tag can skip the SDK.
 
 ## Subtitle mode
 
@@ -1187,58 +1187,6 @@ being detected again for every phrase, which costs a full extra encoder pass.
   GPL, and Kokoro is in the same place for every language but English.
   Russian stays on Vosk: of Piper's four Russian voices two are CC0 and both
   are men, and the one woman's voice states no licence at all.
-- **A release carrying the Vulkan build, which is to say a release for AMD and
-  Intel.** The installer goes out without it today: `scripts/build_setup.ps1`
-  calls `prepare_windows_runtime.ps1` without `-RequireVulkan`, the runner has
-  no Vulkan SDK, and the step is skipped with a single warning in the log. AMD
-  and Intel owners are left recognizing on the processor, and the Vulkan cell
-  of the device table is faded, saying this copy has no such build. Two edits
-  mend it. The first is a step in `.github/workflows/release.yml`, before the
-  installer is built:
-
-  ```yaml
-  - name: Install the Vulkan SDK
-    shell: pwsh
-    run: |
-      choco install vulkan-sdk --yes --no-progress
-      $sdk = (Get-ChildItem 'C:\VulkanSDK' | Sort-Object Name -Descending |
-        Select-Object -First 1).FullName
-      "VULKAN_SDK=$sdk" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
-  ```
-
-  The variable has to be set by hand: the installer writes it into the system,
-  while a workflow step is handed the environment as it stood when the job
-  started. The second edit is the flag on the call in
-  `scripts/build_setup.ps1`:
-
-  ```powershell
-  powershell -NoProfile -ExecutionPolicy Bypass -File scripts\prepare_windows_runtime.ps1 `
-    -Destination (Join-Path $ReleaseDirectory "runtime") -RequireVulkan
-  ```
-
-  The flag matters on its own: without it the skip stays a warning, and the
-  next release travels without Vulkan again, telling nobody.
-
-  What it costs. The per-branch CI (`windows.yml`) is untouched — it does not
-  build the installer. The release job gains the SDK install and a build of
-  `whisper.cpp` with `-DGGML_VULKAN=ON`, which compiles the shaders as well;
-  an estimate of 10-20 minutes on a runner, not measured. It is paid once:
-  `Build-VulkanWhisper` skips the build when the binary is already in the
-  `LoreDubBuildCache`. The cache wants narrowing then — as it stands the whole
-  `build-vulkan` tree would go into it, hundreds of megabytes against a 10 GB
-  limit per repository, where only the finished `.exe` and `.dll` are needed.
-  Besides the SDK the build wants CMake and MSVC; `windows-latest` carries
-  both, but that is worth confirming.
-
-  What it gives and what it does not. Only recognition moves to the card — but
-  that is the expensive stage: `medium-q5` over a 4.7 s segment took 5.0-6.0 s
-  on CUDA against 10.9-11.3 s on the processor. Translation, speech and
-  OpenVoice stay on the processor: they live in torch, which has no Vulkan
-  backend on Windows, and ROCm is not built for Windows either. The player
-  downloads nothing after installing — the binary travels inside the installer,
-  a few megabytes, and the application asks only that the file be in its place.
-  The machine needs the `vulkan-1.dll` loader, which comes with the graphics
-  driver.
 
 ## Development on Windows
 

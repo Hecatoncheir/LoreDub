@@ -35,9 +35,11 @@ Invoke-Native { flutter test }
 Invoke-Native { flutter build windows --release --build-name $BuildVersion }
 
 $ReleaseDirectory = "build\windows\x64\runner\Release"
+$RuntimeFlags = @()
+if ($EffectiveTag) { $RuntimeFlags += "-RequireVulkan" }
 Invoke-Native {
   powershell -NoProfile -ExecutionPolicy Bypass -File scripts\prepare_windows_runtime.ps1 `
-    -Destination (Join-Path $ReleaseDirectory "runtime")
+    -Destination (Join-Path $ReleaseDirectory "runtime") @RuntimeFlags
 }
 
 # The machine-wide install first, which is what the runners carry, and then

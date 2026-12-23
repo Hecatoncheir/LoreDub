@@ -74,27 +74,28 @@ function Build-VulkanWhisper {
   }
 
   $Source = Join-Path $RuntimeCache "whisper.cpp-$Tag"
-  if (-not (Test-Path (Join-Path $Source "CMakeLists.txt"))) {
-    Remove-Tree $Source
-    Invoke-Native {
-      git clone --depth 1 --branch $Tag https://github.com/ggml-org/whisper.cpp $Source
-    }
-  }
-
   $Build = Join-Path $Source "build-vulkan"
-  $Binary = Join-Path $Build "bin\Release\whisper-cli.exe"
-  if (-not (Test-Path $Binary)) {
+  $Bin = Join-Path $Build "bin\Release"
+  $Binary = Join-Path $Bin "whisper-cli.exe"
+  $Backend = Join-Path $Bin "ggml-vulkan.dll"
+  if (-not (Test-Path $Binary) -or -not (Test-Path $Backend)) {
+    if (-not (Test-Path (Join-Path $Source "CMakeLists.txt"))) {
+      Remove-Tree $Source
+      Invoke-Native {
+        git clone --depth 1 --branch $Tag https://github.com/ggml-org/whisper.cpp $Source
+      }
+    }
     Invoke-Native {
       cmake -S $Source -B $Build -DGGML_VULKAN=ON -DBUILD_SHARED_LIBS=ON `
         -DWHISPER_BUILD_TESTS=OFF -DWHISPER_BUILD_EXAMPLES=ON
     }
     Invoke-Native { cmake --build $Build --config Release --target whisper-cli }
+    if (-not (Test-Path $Backend)) { throw "Missing Vulkan backend: $Backend" }
   }
 
   $Target = Join-Path $Destination "whisper-vulkan"
   New-Item -ItemType Directory -Force -Path $Target | Out-Null
-  Copy-Item (Join-Path $Build "bin\Release\*.exe"), (Join-Path $Build "bin\Release\*.dll") `
-    $Target -Force
+  Copy-Item $Binary, (Join-Path $Bin "*.dll") $Target -Force
 }
 
 if (-not $SkipVulkan) { Build-VulkanWhisper -Destination $Destination -Tag "v1.8.2" }
