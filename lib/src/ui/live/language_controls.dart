@@ -1,8 +1,8 @@
 // Copyright (c) 2026 LoreDub contributors.
 // SPDX-License-Identifier: MIT
 
-import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../domain/app_settings.dart';
 import '../../domain/spoken_language.dart';
@@ -28,7 +28,7 @@ class LanguageControls extends StatelessWidget {
 
   Widget _build(BuildContext context, AppSettings settings, SessionState pipeline) {
     final l10n = AppLocalizations.of(context);
-    final locked = pipeline.running;
+    final locked = pipeline.running || settings.usesGigaAm;
     final detected = settings.detectSourceLanguage ? pipeline.detectedLanguage : null;
     return LanguageRow(
       field: DropdownButtonFormField<String>(

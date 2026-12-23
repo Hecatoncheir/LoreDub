@@ -1,6 +1,23 @@
 {
   "@@locale": "ru",
   "appTitle": "LoreDub",
+  "translatorTitle": "Перевод с английского на русский",
+  "translatorNote": "Выбор переключит озвучку на русский. Marian входит в языковой пакет. GigaChat 3.1 работает через локальную Ollama и самостоятельно выбирает устройство.",
+  "ollamaOffline": "Ollama не отвечает. Запустите её или откройте страницу установки. Затем загрузите GigaChat командой ниже.",
+  "ollamaMissingModel": "Ollama работает. Для загрузки GigaChat 3.1 (6,47 ГБ) выполните команду в терминале.",
+  "ollamaReady": "Ollama доступна. GigaChat 3.1 Q4_K_M установлена.",
+  "ollamaInstall": "Установить Ollama",
+  "ollamaRetry": "Проверить ещё раз",
+  "gigaAmNote": "Английская речь → русский перевод. Распознавание CTC INT8 на CPU. При выборе устанавливается эта пара языков.",
+  "omniVoiceNote": "Русская озвучка персонажей с LoRA. Выбор и обучение в меню карточки персонажа. Веса k2-fsa/OmniVoice распространяются по CC BY-NC для некоммерческого использования.",
+  "adapterNote": "Выберите способ озвучки этой карточки. Включится режим «Голос оригинала». OpenVoice распознаёт персонажа в обоих режимах. LoRA использует OmniVoice для синтеза.",
+  "adapterNeedsModel": "Скачайте OmniVoice в разделе «Модели» и выберите русский язык озвучки.",
+  "adapterTrainingNote": "Для обучения нужна чистая английская запись с карточки длительностью от 1 до 30 секунд. Введите её точный текст. После 24 шагов обучения новый адаптер заменит прежний. Используйте записи с разрешения владельца голоса.",
+  "trainAdapter": "Обучить LoRA",
+  "useAdapter": "Своя LoRA",
+  "importAdapter": "Выбрать .safetensors",
+  "adapterTranscript": "Текст записи на английском",
+  "optionalModels": "ДОПОЛНИТЕЛЬНЫЕ МОДЕЛИ",
   "navGroupDubbing": "ПЕРЕВОД",
   "navGroupSetup": "ПОДГОТОВКА",
   "liveViewDubbing": "Дубляж",
@@ -713,10 +730,10 @@
   "roughRecognition": "Распознавать быстрее, но грубее",
   "roughRecognitionNote": "Whisper слушает укороченный отрезок звука. На девяти замеренных клипах распознавание заняло 897 мс вместо 1329, а слова вернулись те же на всех девяти, на двух разошлась только запятая. На быстрой или неразборчивой речи ошибок будет больше. На перевод и озвучку не влияет.",
   "settingsPython": "Python runtime",
-  "pythonNote": "Marian и Vosk запускаются выбранным python.exe. Setup включает готовый runtime.",
+  "pythonNote": "Для обработки реплик используется выбранный Python. В установщик входит готовая среда.",
   "pythonFieldLabel": "Путь или команда Python",
-  "pythonFieldHelper": "Можно указать полный путь или python.exe из PATH.",
-  "pythonFieldRequired": "Укажите python.exe",
+  "pythonFieldHelper": "Укажите путь к интерпретатору или его имя из PATH.",
+  "pythonFieldRequired": "Укажите интерпретатор Python",
   "pythonSearching": "Идёт поиск…",
   "pythonFindAutomatically": "Найти автоматически",
   "pythonBundled": "Встроенный",
@@ -726,7 +743,7 @@
   "proxyLabel": "HTTP / SOCKS5 proxy",
   "proxyHelper": "Формат: http://… или socks5://user:password@host:port. Значение хранится локально.",
   "settingsModelDirectory": "Каталог моделей",
-  "modelDirectoryNote": "Whisper, Marian и Vosk хранятся локально.",
+  "modelDirectoryNote": "Загруженные модели хранятся на компьютере. Моделями Ollama управляет сама Ollama.",
   "openInExplorer": "Открыть в Explorer",
   "settingsInterfaceLanguage": "Язык интерфейса",
   "interfaceLanguageNote": "Меняется сразу, без перезапуска.",
@@ -932,7 +949,7 @@
       }
     }
   },
-  "failureWorkerExited": "Marian/Vosk worker завершился с кодом {code}: {detail}",
+  "failureWorkerExited": "Обработчик реплик завершился с кодом {code}: {detail}",
   "@failureWorkerExited": {
     "placeholders": {
       "code": {
@@ -943,7 +960,7 @@
       }
     }
   },
-  "failureWorkerExitedSilently": "Marian/Vosk worker завершился с кодом {code} без вывода. Проверьте выбранный python.exe: в нём должны быть torch, transformers и ctranslate2.",
+  "failureWorkerExitedSilently": "Обработчик реплик завершился с кодом {code} без вывода. Проверьте установку torch, transformers и ctranslate2 в выбранном Python.",
   "@failureWorkerExitedSilently": {
     "placeholders": {
       "code": {
@@ -951,7 +968,7 @@
       }
     }
   },
-  "failureWorkerTimeout": "Marian/Vosk не ответил за 2 минуты. Последний вывод: {detail}",
+  "failureWorkerTimeout": "Обработчик реплик не ответил за 2 минуты. Последний вывод: {detail}",
   "@failureWorkerTimeout": {
     "placeholders": {
       "detail": {
@@ -959,8 +976,8 @@
       }
     }
   },
-  "failureWorkerTimeoutSilent": "Marian/Vosk не ответил за 2 минуты. Вывода процесса нет.",
-  "failureWorkerStartTimeout": "Marian/Vosk не запустился за 5 минут. Последний вывод: {detail}",
+  "failureWorkerTimeoutSilent": "Обработчик реплик не ответил за 2 минуты. Вывода процесса нет.",
+  "failureWorkerStartTimeout": "Обработчик реплик не запустился за 5 минут. Последний вывод: {detail}",
   "@failureWorkerStartTimeout": {
     "placeholders": {
       "detail": {
@@ -968,10 +985,10 @@
       }
     }
   },
-  "failureWorkerStartTimeoutSilent": "Marian/Vosk не запустился за 5 минут. Вывода процесса нет.",
-  "failureWorkerNotRunning": "Marian/Vosk worker не запущен",
+  "failureWorkerStartTimeoutSilent": "Обработчик реплик не запустился за 5 минут. Вывода процесса нет.",
+  "failureWorkerNotRunning": "Обработчик реплик не запущен",
   "failureAudioNotDecoded": "Windows не смог прочитать ни один из этих файлов как звук",
-  "failureWorkerFailed": "Marian/Vosk: {detail}",
+  "failureWorkerFailed": "Не удалось обработать реплику. {detail}",
   "@failureWorkerFailed": {
     "placeholders": {
       "detail": {

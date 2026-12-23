@@ -4,31 +4,29 @@
 /// Draws the screenshots `README.md` and the landing page show, so a screen
 /// that changes does not go on being illustrated by the one it replaced.
 ///
-/// ```powershell
+/// Эталоны и сравнение выполняются в Linux с версией Flutter из CI.
+/// ```bash
 /// flutter test test/screenshots.dart --update-goldens
 /// ```
 ///
 /// It is a widget test rather than a running app: the state is staged, so
 /// the pictures hold the same cast and the same phrases in both languages
 /// and can be drawn again after any change. The name carries no `_test`
-/// suffix, so a plain `flutter test` — the run CI makes — passes it by:
-/// these are pictures to be looked at, not a golden anyone should have to
-/// keep pixel-identical.
+/// suffix, so CI runs it separately.
 library;
 
 import 'dart:convert';
 
-import 'package:flutter/material.dart';
 import 'package:flutter/services.dart' show FontLoader, MethodChannel, rootBundle;
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
+import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
-import 'package:flutter_test/flutter_test.dart';
 import 'package:lore_dub/l10n/app_localizations.dart';
-import 'package:lore_dub/src/data/repositories/settings_repository.dart';
-import 'package:lore_dub/src/data/repositories/session_repository.dart';
 import 'package:lore_dub/src/data/repositories/model_repository.dart';
 import 'package:lore_dub/src/data/repositories/runtime_repository.dart';
+import 'package:lore_dub/src/data/repositories/session_repository.dart';
+import 'package:lore_dub/src/data/repositories/settings_repository.dart';
 import 'package:lore_dub/src/data/repositories/update_repository.dart';
 import 'package:lore_dub/src/data/services/model_catalog.dart';
 import 'package:lore_dub/src/data/services/model_storage_service.dart';
@@ -36,8 +34,8 @@ import 'package:lore_dub/src/data/services/notification_service.dart';
 import 'package:lore_dub/src/data/services/runtime_storage_service.dart';
 import 'package:lore_dub/src/data/services/settings_service.dart';
 import 'package:lore_dub/src/data/services/update_service.dart';
-import 'package:lore_dub/src/domain/app_settings.dart';
 import 'package:lore_dub/src/domain/app_release.dart';
+import 'package:lore_dub/src/domain/app_settings.dart';
 import 'package:lore_dub/src/domain/character.dart';
 import 'package:lore_dub/src/domain/game_process.dart';
 import 'package:lore_dub/src/domain/glossary.dart';
@@ -46,19 +44,20 @@ import 'package:lore_dub/src/domain/ocr_region.dart';
 import 'package:lore_dub/src/domain/pipeline_graph.dart';
 import 'package:lore_dub/src/domain/pipeline_state.dart';
 import 'package:lore_dub/src/domain/saved_pipeline.dart';
+import 'package:material_ui/material_ui.dart';
 
 import 'support/staged_dashboard.dart';
 
-import 'package:lore_dub/src/ui/glossary/bloc/glossary_bloc.dart';
+import 'package:lore_dub/src/domain/capture_sources.dart';
 import 'package:lore_dub/src/ui/common/bloc/session_bloc.dart';
+import 'package:lore_dub/src/ui/common/bloc/transcript_bloc.dart';
+import 'package:lore_dub/src/ui/glossary/bloc/glossary_bloc.dart';
 import 'package:lore_dub/src/ui/graph/bloc/pipeline_graph_bloc.dart';
+import 'package:lore_dub/src/ui/graph/node_faces.dart';
 import 'package:lore_dub/src/ui/shell/bloc/navigation_cubit.dart';
 import 'package:lore_dub/src/ui/shell/dashboard_scaffold.dart';
-import 'package:lore_dub/src/ui/graph/node_faces.dart';
 import 'package:lore_dub/src/ui/theme.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:lore_dub/src/domain/capture_sources.dart';
-import 'package:lore_dub/src/ui/common/bloc/transcript_bloc.dart';
 
 import 'support/mock_blocs.dart';
 

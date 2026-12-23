@@ -188,3 +188,13 @@ Copy-Item $PythonCache $PythonDestination -Recurse
 # The marker speaks for the cache. The installer packs everything under the
 # destination, and a player's disk is no place for it.
 Remove-Item (Join-Path $PythonDestination ".complete")
+
+# OmniVoice использует собственную версию Transformers в отдельном процессе.
+$Omni = Join-Path $Destination "omni"
+Remove-Tree $Omni
+Invoke-Native {
+  & $Python -m pip install --target $Omni --no-deps --index-url $TorchIndex "torchaudio==2.7.1+cpu"
+}
+Invoke-Native {
+  & $Python -m pip install --target $Omni --no-deps -r (Join-Path $PSScriptRoot "omnivoice-requirements.txt")
+}

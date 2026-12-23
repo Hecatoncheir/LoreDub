@@ -4,7 +4,6 @@
 // The scheme: the canvas, its nodes, its links and its shelf.
 
 import 'package:flutter/gestures.dart' show PointerDeviceKind;
-import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lore_dub/src/domain/app_settings.dart';
@@ -15,12 +14,13 @@ import 'package:lore_dub/src/domain/glossary.dart';
 import 'package:lore_dub/src/domain/pipeline_graph.dart';
 import 'package:lore_dub/src/domain/pipeline_state.dart' show PipelineStatus;
 import 'package:lore_dub/src/domain/saved_pipeline.dart';
-import 'package:lore_dub/src/ui/shell/bloc/navigation_cubit.dart';
-import 'package:lore_dub/src/ui/graph/bloc/pipeline_graph_bloc.dart';
-import 'package:lore_dub/src/ui/common/bloc/session_bloc.dart';
 import 'package:lore_dub/src/ui/characters/bloc/voice_capture_bloc.dart';
+import 'package:lore_dub/src/ui/common/bloc/session_bloc.dart';
+import 'package:lore_dub/src/ui/graph/bloc/pipeline_graph_bloc.dart';
 import 'package:lore_dub/src/ui/graph/canvas/pipeline_canvas.dart';
 import 'package:lore_dub/src/ui/graph/inspector/pipeline_inspector.dart';
+import 'package:lore_dub/src/ui/shell/bloc/navigation_cubit.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../../support/dashboard_harness.dart';
 import '../../../support/mock_blocs.dart';
@@ -95,7 +95,7 @@ void main() {
       expect(find.text('01  /  ПУТЬ СИГНАЛА'), findsOneWidget);
       expect(find.text('Оригинальный поток'), findsOneWidget);
       expect(find.text('Whisper'), findsOneWidget);
-      expect(find.text('Перевод'), findsOneWidget);
+      expect(find.text('Marian'), findsOneWidget);
       expect(find.text('Сведение'), findsOneWidget);
       expect(find.text('Поток'), findsOneWidget);
       expect(find.text('Стражник'), findsOneWidget);
@@ -171,7 +171,7 @@ void main() {
     testWidgets('opens what a node is set to when it is clicked', (tester) async {
       await pumpGraph(tester);
 
-      await tester.tap(find.text('Перевод').first);
+      await tester.tap(find.text('Marian').first);
       await tester.pumpAndSettle();
 
       expect(find.text('ВЫБРАНО'), findsOneWidget);
@@ -192,7 +192,7 @@ void main() {
       // and that wait read as a click that had missed the node.
       await pumpGraph(tester);
 
-      await tester.tap(find.text('Перевод').first);
+      await tester.tap(find.text('Marian').first);
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 60));
 
@@ -434,7 +434,7 @@ void main() {
       await tester.tap(find.text('Whisper'));
       await tester.pump();
       await tester.sendKeyDownEvent(LogicalKeyboardKey.shiftLeft);
-      await tester.tap(find.text('Перевод'));
+      await tester.tap(find.text('Marian'));
       await tester.pump();
       await tester.sendKeyUpEvent(LogicalKeyboardKey.shiftLeft);
 
@@ -475,7 +475,7 @@ void main() {
       await tester.tap(find.text('Whisper'));
       await tester.pump();
       await tester.sendKeyDownEvent(LogicalKeyboardKey.shiftLeft);
-      await tester.tap(find.text('Перевод'));
+      await tester.tap(find.text('Marian'));
       await tester.pump();
       await tester.sendKeyUpEvent(LogicalKeyboardKey.shiftLeft);
 

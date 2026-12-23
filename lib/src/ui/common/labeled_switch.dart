@@ -1,7 +1,7 @@
 // Copyright (c) 2026 LoreDub contributors.
 // SPDX-License-Identifier: MIT
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// A switch with what it turns on written beside it. A null [onChanged]
 /// leaves it drawn but locked, the way a running session locks the page.

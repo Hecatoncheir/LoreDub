@@ -73,7 +73,7 @@ void main() {
       expect(graph.scheme, PipelineScheme.screen);
       expect(
         [for (final node in graph.nodes) node.id],
-        [source, detection, screen, translation, voice, mix, output],
+        [source, detection, screen, translation, PipelineNodeIds.gigaChat, voice, mix, output],
       );
       expect(graph.node(PipelineNodeIds.recognition), isNull, reason: 'nothing here is heard');
       expect(graph.nodes.every((node) => node.scheme == PipelineScheme.screen), isTrue);

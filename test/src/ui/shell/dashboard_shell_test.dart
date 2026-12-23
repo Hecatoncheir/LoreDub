@@ -3,27 +3,27 @@
 
 // The frame around the screens: the shell, the navigation and the version button.
 
-import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lore_dub/src/app.dart';
 import 'package:lore_dub/src/domain/app_release.dart';
 import 'package:lore_dub/src/ui/characters/bloc/cast_bloc.dart';
-import 'package:lore_dub/src/ui/models/bloc/downloads_bloc.dart';
-import 'package:lore_dub/src/ui/shell/bloc/failure_cubit.dart';
+import 'package:lore_dub/src/ui/characters/bloc/voice_capture_bloc.dart';
+import 'package:lore_dub/src/ui/common/bloc/session_bloc.dart';
+import 'package:lore_dub/src/ui/common/bloc/sources_bloc.dart';
+import 'package:lore_dub/src/ui/common/bloc/transcript_bloc.dart';
 import 'package:lore_dub/src/ui/glossary/bloc/glossary_bloc.dart';
-import 'package:lore_dub/src/ui/shell/bloc/navigation_cubit.dart';
 import 'package:lore_dub/src/ui/graph/bloc/pipeline_facts_bloc.dart';
 import 'package:lore_dub/src/ui/graph/bloc/pipeline_graph_bloc.dart';
-import 'package:lore_dub/src/ui/common/bloc/session_bloc.dart';
+import 'package:lore_dub/src/ui/models/bloc/downloads_bloc.dart';
 import 'package:lore_dub/src/ui/settings/bloc/settings_bloc.dart';
-import 'package:lore_dub/src/ui/common/bloc/sources_bloc.dart';
+import 'package:lore_dub/src/ui/shell/bloc/failure_cubit.dart';
+import 'package:lore_dub/src/ui/shell/bloc/navigation_cubit.dart';
 import 'package:lore_dub/src/ui/shell/bloc/startup_cubit.dart';
-import 'package:lore_dub/src/ui/common/bloc/transcript_bloc.dart';
 import 'package:lore_dub/src/ui/shell/bloc/update_bloc.dart';
-import 'package:lore_dub/src/ui/characters/bloc/voice_capture_bloc.dart';
 import 'package:lore_dub/src/ui/shell/dashboard_scaffold.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 

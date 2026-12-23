@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: MIT
 
 import 'dart:ffi';
+import 'dart:io';
 
 import 'package:ffi/ffi.dart';
 
@@ -69,7 +70,8 @@ class NativeBridge {
   int setPaused({required bool paused}) => ld_set_paused(paused ? 1 : 0);
 
   /// Registers the keys [configJson] names, dropping the ones before.
-  int setHotkeys(String configJson) => _withString(configJson, (config) => ld_set_hotkeys(config));
+  int setHotkeys(String configJson) =>
+      Platform.isLinux ? 0 : _withString(configJson, (config) => ld_set_hotkeys(config));
 
   /// Draws the subtitle frame over the game, or moves the one drawn.
   int showFrame(String configJson) => _withString(configJson, (config) => ld_show_frame(config));

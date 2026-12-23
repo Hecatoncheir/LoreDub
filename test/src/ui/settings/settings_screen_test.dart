@@ -3,7 +3,6 @@
 
 // The settings screen: the interface, the devices, the voice and the keys.
 
-import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lore_dub/src/data/repositories/voice_bank_repository.dart';
@@ -15,13 +14,14 @@ import 'package:lore_dub/src/domain/compute_device.dart';
 import 'package:lore_dub/src/domain/failure.dart';
 import 'package:lore_dub/src/domain/model_package.dart';
 import 'package:lore_dub/src/domain/runtime_package.dart';
-import 'package:lore_dub/src/ui/models/bloc/downloads_bloc.dart';
-import 'package:lore_dub/src/ui/shell/bloc/navigation_cubit.dart';
 import 'package:lore_dub/src/ui/common/keyed_text.dart';
-import 'package:lore_dub/src/ui/settings/voice_choice_field.dart';
+import 'package:lore_dub/src/ui/models/bloc/downloads_bloc.dart';
 import 'package:lore_dub/src/ui/settings/bloc/settings_bloc.dart';
 import 'package:lore_dub/src/ui/settings/voice_card.dart';
+import 'package:lore_dub/src/ui/settings/voice_choice_field.dart';
+import 'package:lore_dub/src/ui/shell/bloc/navigation_cubit.dart';
 import 'package:lore_dub/src/ui/theme.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../../support/dashboard_harness.dart';
@@ -251,7 +251,7 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(
-        cubits.settings.settings.backendOverride(ComputeStage.recognition),
+        cubits.settingsRepository.settings.backendOverride(ComputeStage.recognition),
         ComputeBackend.vulkan,
       );
     });
@@ -292,7 +292,7 @@ void main() {
       await tester.tap(cell('recognition', 'vulkan'));
       await tester.pumpAndSettle();
       expect(
-        cubits.settings.settings.backendOverride(ComputeStage.recognition),
+        cubits.settingsRepository.settings.backendOverride(ComputeStage.recognition),
         isNull,
         reason: 'a cell that cannot be chosen must not store a pin either',
       );

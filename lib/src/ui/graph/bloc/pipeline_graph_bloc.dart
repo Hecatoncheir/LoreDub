@@ -42,6 +42,7 @@ class _GraphMemento {
   const _GraphMemento({
     required this.layout,
     required this.routed,
+    required this.translation,
     required this.readers,
     required this.activePacks,
   });
@@ -51,7 +52,8 @@ class _GraphMemento {
   /// Whether the game's sound was drawn in -- the way into Эфир's pipeline,
   /// the voices behind the Screen page's -- so a step back over a cut route
   /// puts the link there again.
-  final bool routed;
+  final bool? routed;
+  final AppSettings? translation;
 
   final Map<String, String?> readers;
 
@@ -341,6 +343,7 @@ class PipelineGraphBloc extends Bloc<PipelineGraphEvent, PipelineGraphState> {
       name: name,
       scheme: _scheme,
       captureRouted: _routed,
+      translator: _settings.settings.usesGigaChat ? Translator.gigaChat : Translator.marian,
       layout: state.layout,
       readers: {
         for (final character in _cast)
@@ -371,12 +374,13 @@ class PipelineGraphBloc extends Bloc<PipelineGraphEvent, PipelineGraphState> {
   ) async {
     final scheme = state.schemes.where((value) => value.id == event.id).firstOrNull;
     if (scheme == null) return;
-    if (_routeLocked && scheme.captureRouted != _routed) {
+    final restored = _withTranslator(_withRoute(scheme.captureRouted), scheme.translator);
+    if (_routeLocked && restored != _settings.settings) {
       emit(state.copyWith(refusal: ConnectionRefusal.locked));
       return;
     }
     final wasSilent = state.layout.silent;
-    _remember();
+    _remember(route: true, translation: true);
     // Which packs are read is the whole picture as well, over the whole
     // glossary; a scheme kept before the glossary was drawn says nothing of
     // them and leaves them as they are. Switched before the arrangement is
@@ -396,7 +400,7 @@ class PipelineGraphBloc extends Bloc<PipelineGraphEvent, PipelineGraphState> {
       ),
     );
     _persist();
-    await _settings.save(_withRoute(scheme.captureRouted));
+    await _settings.save(restored);
     // Which cards the scheme cuts out of the mix travels with its
     // arrangement, so a session already running is told the moment it is put
     // up rather than at the next start.
@@ -683,11 +687,11 @@ class PipelineGraphBloc extends Bloc<PipelineGraphEvent, PipelineGraphState> {
           emit(state.copyWith(refusal: ConnectionRefusal.locked));
           return;
         }
-        _remember();
+        _remember(route: true);
         emit(state.copyWith(clearRefusal: true));
         await _settings.save(_settings.settings.copyWith(captureRouted: routed));
-      case TranslationConnection(:final routed, :final edits):
-        await _moveTranslator(routed, edits, emit);
+      case TranslationConnection():
+        await _moveTranslator(connection, emit);
       case VoicesConnection(:final heard):
         await _hearVoices(heard, emit);
       // A card into the mix, or out of it. Not locked with the route: a
@@ -733,29 +737,54 @@ class PipelineGraphBloc extends Bloc<PipelineGraphEvent, PipelineGraphState> {
   /// language of the text on the screen. Locked with the route, the models
   /// being loaded for the session that runs.
   Future<void> _moveTranslator(
-    bool routed,
-    List<LineEdit> edits,
+    TranslationConnection change,
     Emitter<PipelineGraphState> emit,
   ) async {
     if (_routeLocked) {
       emit(state.copyWith(refusal: ConnectionRefusal.locked));
       return;
     }
-    final moved = switch (_scheme) {
-      PipelineScheme.live => _liveTranslatorMoved(routed),
-      PipelineScheme.screen => _screenTranslatorMoved(routed),
-    };
+    final TranslationConnection(:routed, :edits, :translator) = change;
+    final moved = _translatorDestination(change);
     final languages = moved.languages;
     if (languages == null) {
       emit(state.copyWith(refusal: moved.refusal));
       return;
     }
-    _remember();
+    _remember(translation: true);
     emit(state.copyWith(clearRefusal: true));
     if (edits.isNotEmpty) await _settle(state.layout.withLine(edits, translates: routed), emit);
-    // Both the translator and the voice: text in one language read by a
-    // voice for another would be gibberish.
-    await _settings.save(_speaking(_settings.settings, languages));
+    await _settings.save(_withTranslator(_speaking(_settings.settings, languages), translator));
+    if (translator == Translator.gigaChat) {
+      emit(state.copyWith(selected: PipelineNodeIds.gigaChat, chosen: {PipelineNodeIds.gigaChat}));
+    }
+  }
+
+  AppSettings _withTranslator(AppSettings settings, Translator? translator) {
+    if (translator == Translator.gigaChat) {
+      return settings
+          .withScreenLanguages(text: 'en', dubbing: 'ru')
+          .copyWith(translator: translator);
+    }
+    return settings.copyWith(translator: translator);
+  }
+
+  _TranslatorMove _translatorDestination(TranslationConnection change) {
+    final routed = change.routed;
+    if (change.translator == Translator.gigaChat) {
+      return (languages: (text: 'en', dubbing: 'ru'), refusal: ConnectionRefusal.translatorMissing);
+    }
+    final language = _settings.settings.targetLanguage;
+    if (routed && language != untranslatedDubbingLanguage && _settings.settings.usesGigaChat) {
+      return (
+        languages: (text: 'en', dubbing: language),
+        refusal: ConnectionRefusal.translatorMissing,
+      );
+    }
+    return switch (_scheme) {
+      PipelineScheme.live => _liveTranslatorMoved(routed),
+      PipelineScheme.screen => _screenTranslatorMoved(routed),
+    };
   }
 
   /// Whether the voices behind the screen are told apart: the detection's
@@ -774,7 +803,7 @@ class PipelineGraphBloc extends Bloc<PipelineGraphEvent, PipelineGraphState> {
       return;
     }
     if (_settings.settings.screenVoices == heard) return;
-    _remember();
+    _remember(route: true);
     emit(state.copyWith(clearRefusal: true));
     await _settings.save(_settings.settings.copyWith(screenVoices: heard));
   }
@@ -845,18 +874,21 @@ class PipelineGraphBloc extends Bloc<PipelineGraphEvent, PipelineGraphState> {
     _persist();
   }
 
-  Future<void> _onUndone(PipelineGraphUndone event, Emitter<PipelineGraphState> emit) async {
-    if (_past.isEmpty) return;
-    final memento = _past.removeLast();
-    _future.add(_snapshot());
-    await _restore(memento, emit);
-  }
+  Future<void> _onUndone(PipelineGraphUndone event, Emitter<PipelineGraphState> emit) =>
+      _step(_past, _future, emit);
 
-  Future<void> _onRedone(PipelineGraphRedone event, Emitter<PipelineGraphState> emit) async {
-    if (_future.isEmpty) return;
-    final memento = _future.removeLast();
-    _past.add(_snapshot());
-    await _restore(memento, emit);
+  Future<void> _onRedone(PipelineGraphRedone event, Emitter<PipelineGraphState> emit) =>
+      _step(_future, _past, emit);
+
+  Future<void> _step(
+    List<_GraphMemento> from,
+    List<_GraphMemento> to,
+    Emitter<PipelineGraphState> emit,
+  ) async {
+    if (from.isEmpty) return;
+    final step = from.removeLast();
+    to.add(_snapshot(route: step.routed != null, translation: step.translation != null));
+    await _restore(step, emit);
   }
 
   /// Puts a remembered state back the way an edit makes one: the settings,
@@ -871,9 +903,7 @@ class PipelineGraphBloc extends Bloc<PipelineGraphEvent, PipelineGraphState> {
     if (!_sameCards(wasSilent, memento.layout.silent)) {
       await _readAsHeard(memento.layout.silent);
     }
-    if (!_routeLocked && _routed != memento.routed) {
-      await _settings.save(_withRoute(memento.routed));
-    }
+    if (!_routeLocked) await _restoreSettings(memento);
     for (final entry in memento.readers.entries) {
       final now = _cast.firstWhere(
         (character) => character.id == entry.key,
@@ -917,17 +947,34 @@ class PipelineGraphBloc extends Bloc<PipelineGraphEvent, PipelineGraphState> {
   static bool _sameCards(Set<String> first, Set<String> second) =>
       first.length == second.length && first.every(second.contains);
 
-  _GraphMemento _snapshot() => _GraphMemento(
+  /// Перемещение блока не отменяет выбор модели на другом экране.
+  Future<void> _restoreSettings(_GraphMemento step) async {
+    final current = _settings.settings;
+    var next = current;
+    if (step.routed case final routed?) next = _withRoute(routed);
+    if (step.translation case final old?) {
+      next = next.copyWith(
+        targetLanguage: old.targetLanguage,
+        screenLanguage: old.screenLanguage,
+        translator: old.translator,
+        whisperModel: old.whisperModel,
+      );
+    }
+    if (next != current) await _settings.save(next);
+  }
+
+  _GraphMemento _snapshot({required bool route, required bool translation}) => _GraphMemento(
     layout: state.layout,
-    routed: _routed,
+    routed: route ? _routed : null,
+    translation: translation ? _settings.settings : null,
     readers: {for (final character in _cast) character.id: character.voicedBy},
     activePacks: _activePacks,
   );
 
   /// Keeps where things stood before an edit. Called by the edit rather than
   /// by every emit, so a drag of a node is one step back, not a hundred.
-  void _remember() {
-    _past.add(_snapshot());
+  void _remember({bool route = false, bool translation = false}) {
+    _past.add(_snapshot(route: route, translation: translation));
     if (_past.length > historyDepth) _past.removeAt(0);
     _future.clear();
   }

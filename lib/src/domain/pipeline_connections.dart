@@ -5,6 +5,7 @@
 /// refused.
 library;
 
+import 'app_settings.dart';
 import 'character.dart';
 import 'pipeline_glossary.dart';
 import 'pipeline_graph_model.dart';
@@ -81,7 +82,9 @@ final class VoicesConnection extends GraphConnection {
 /// the link says the text is in the dubbing language, and drawing it back
 /// that it is English to be translated.
 final class TranslationConnection extends GraphConnection {
-  const TranslationConnection(this.routed, {this.edits = const []});
+  const TranslationConnection(this.routed, {this.edits = const [], this.translator});
+
+  final Translator? translator;
 
   final bool routed;
 
@@ -172,8 +175,16 @@ GraphConnection proposeConnection(
   // The text runs along one line, whisper -- or the screen -- to the voice,
   // and every line of it is worked out there.
   if (from.socket.signal == PipelineSignal.text) {
-    return _textConnection(graph, from.nodeId, to.nodeId);
+    return _translatorConnection(graph, from.nodeId, to.nodeId);
   }
+  return _audioOrVoiceConnection(from, to, characters);
+}
+
+GraphConnection _audioOrVoiceConnection(
+  PipelinePort from,
+  PipelinePort to,
+  List<Character> characters,
+) {
   return switch ((from.socket, to.socket)) {
     (PipelineSocket.gameAudio, PipelineSocket.speechIn) => const RouteConnection(true),
     // Either half of the way through the detection puts the whole of it
@@ -200,6 +211,40 @@ GraphConnection proposeConnection(
     _ => const RefusedConnection(ConnectionRefusal.unsupported),
   };
 }
+
+/// Оба переводчика занимают одно место между словарями. При смене блока
+/// сохраняем порядок словарей и подключаем сразу оба конца.
+GraphConnection _translatorConnection(PipelineGraph graph, String from, String to) {
+  final startsAtTranslator = PipelineNodeIds.isTranslator(from);
+  final endsAtTranslator = PipelineNodeIds.isTranslator(to);
+  if (!startsAtTranslator && !endsAtTranslator) return _textConnection(graph, from, to);
+  if (startsAtTranslator && endsAtTranslator) {
+    return const RefusedConnection(ConnectionRefusal.unsupported);
+  }
+
+  final translator = startsAtTranslator ? from : to;
+  final other = startsAtTranslator ? to : from;
+  final connection = startsAtTranslator
+      ? _textConnection(graph, PipelineNodeIds.translation, other)
+      : _textConnection(graph, other, PipelineNodeIds.translation);
+  if (connection is RefusedConnection) return connection;
+
+  final gigaChat = translator == PipelineNodeIds.gigaChat;
+  if (graph.translates && graph.gigaChat == gigaChat) return connection;
+  return TranslationConnection(
+    true,
+    translator: gigaChat ? Translator.gigaChat : Translator.marian,
+    edits: _editsForSwitch(connection, other),
+  );
+}
+
+/// При замене переводчика перемещаем только тот словарь, к которому провели линию.
+/// Прямое соединение с этапом не должно убирать промежуточные словари.
+List<LineEdit> _editsForSwitch(GraphConnection connection, String other) => switch (connection) {
+  TranslationConnection(:final edits) => edits,
+  GlossaryLineConnection(:final edits) when PipelineNodeIds.isGlossary(other) => edits,
+  _ => const [],
+};
 
 /// What a line of text from [from] into [to] would change.
 ///

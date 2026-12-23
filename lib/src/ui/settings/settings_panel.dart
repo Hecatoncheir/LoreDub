@@ -1,8 +1,8 @@
 // Copyright (c) 2026 LoreDub contributors.
 // SPDX-License-Identifier: MIT
 
-import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../../l10n/app_localizations.dart';
 import '../common/module_label.dart';
@@ -19,6 +19,8 @@ import 'scale_card.dart';
 import 'theme_card.dart';
 import 'settings_area.dart';
 import 'settings_layout.dart';
+import '../common/setting_card.dart';
+import 'translator_picker.dart';
 
 /// The whole settings screen: five areas of cards, in the order a player
 /// meets them — what is heard, how it sounds, what drives it, and at the
@@ -53,12 +55,20 @@ class SettingsPanel extends StatelessWidget {
             ),
             const SizedBox(height: SettingsLayout.cardGap),
             ThemeCard(settings: settings),
-            const SizedBox(height: SettingsLayout.cardGap),
-            HotkeysCard(settings: settings, running: running),
+            if (Theme.of(context).platform != TargetPlatform.linux) ...[
+              const SizedBox(height: SettingsLayout.cardGap),
+              HotkeysCard(settings: settings, running: running),
+            ],
             const SizedBox(height: SettingsLayout.groupGap),
             ModuleLabel(number: '02', label: l10n.settingsGroupCompute),
             const SizedBox(height: SettingsLayout.cardGap),
             const ComputeDeviceCard(),
+            const SizedBox(height: SettingsLayout.cardGap),
+            SettingCard(
+              title: l10n.translatorTitle,
+              subtitle: l10n.translatorNote,
+              child: TranslatorPicker(settings: settings, running: running),
+            ),
             const SizedBox(height: SettingsLayout.groupGap),
             // Where the parts come from, and where they are kept: two areas
             // of their own rather than one drawer holding everything a player

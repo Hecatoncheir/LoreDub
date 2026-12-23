@@ -3,16 +3,15 @@
 
 import 'dart:async';
 
-import 'package:flutter/material.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:lore_dub/l10n/app_localizations.dart';
-import 'package:lore_dub/src/data/repositories/settings_repository.dart';
-import 'package:lore_dub/src/data/repositories/session_repository.dart';
 import 'package:lore_dub/src/data/repositories/model_repository.dart';
 import 'package:lore_dub/src/data/repositories/runtime_repository.dart';
+import 'package:lore_dub/src/data/repositories/session_repository.dart';
+import 'package:lore_dub/src/data/repositories/settings_repository.dart';
 import 'package:lore_dub/src/data/repositories/update_repository.dart';
 import 'package:lore_dub/src/data/services/model_catalog.dart';
 import 'package:lore_dub/src/data/services/model_storage_service.dart';
@@ -23,16 +22,17 @@ import 'package:lore_dub/src/data/services/update_service.dart';
 import 'package:lore_dub/src/domain/model_package.dart';
 import 'package:lore_dub/src/domain/pipeline_state.dart';
 import 'package:lore_dub/src/domain/spoken_language.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../../support/staged_dashboard.dart';
 
+import 'package:lore_dub/src/ui/common/bloc/transcript_bloc.dart';
 import 'package:lore_dub/src/ui/models/bloc/downloads_bloc.dart';
 import 'package:lore_dub/src/ui/shell/bloc/navigation_cubit.dart';
 import 'package:lore_dub/src/ui/shell/dashboard_scaffold.dart';
 import 'package:lore_dub/src/ui/theme.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:lore_dub/src/ui/common/bloc/transcript_bloc.dart';
 
 import '../../../support/mock_blocs.dart';
 import '../../../support/fakes/memory_native.dart';

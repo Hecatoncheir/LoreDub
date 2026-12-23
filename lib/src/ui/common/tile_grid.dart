@@ -3,7 +3,7 @@
 
 import 'dart:math' as math;
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Tiles in as many equal columns as fit, left-aligned so a lone tile keeps
 /// the size of its neighbours in the section above. The models, the GPU

@@ -276,7 +276,9 @@ class LocalInferenceService {
     required ComputeBackend recognitionBackend,
     String? downloadedRuntimeDirectory,
   }) async {
-    if (!Platform.isWindows) throw const LoreDubFailure(FailureCode.windowsOnly);
+    if (!Platform.isWindows && !Platform.isLinux) {
+      throw const LoreDubFailure(FailureCode.windowsOnly);
+    }
     final whisper = requiresWhisper
         ? await resolveWhisperExecutable(
             backend: recognitionBackend,
@@ -323,7 +325,7 @@ class LocalInferenceService {
     required String wavePath,
 
     /// Full path to the ggml model file, which the user chooses.
-    required String whisperModel,
+    required String? whisperModel,
     required int threads,
 
     /// Whether to ask whisper for English rather than the spoken language.
@@ -343,6 +345,7 @@ class LocalInferenceService {
     /// is where nearly all of the recognition time goes.
     bool roughRecognition = false,
   }) async {
+    if (whisperModel == null) return _processGigaAm(wavePath, speed);
     final whisper = _whisperExecutable ?? await resolveWhisperExecutable();
     final model = whisperModel;
     if (!await File(model).exists()) {
@@ -389,6 +392,15 @@ class LocalInferenceService {
     return processText(english, originalWavePath: wavePath, speed: speed, translate: translate);
   }
 
+  Future<InferenceResult?> _processGigaAm(String wavePath, double? speed) async {
+    final generation = _generation;
+    final result = await _ask({'recognize': wavePath}, timeout: const Duration(minutes: 2));
+    _throwIfSuperseded(generation);
+    final text = withoutSoundCaptions(result['text']! as String);
+    if (text.isEmpty) return null;
+    return processText(text, originalWavePath: wavePath, speed: speed);
+  }
+
   /// The voice in [wavePath], as a character's card keeps it: the
   /// fingerprint, the gender it was heard as, and how long it ran.
   Future<({List<double> vector, String? gender, double seconds})> fingerprint(
@@ -426,9 +438,15 @@ class LocalInferenceService {
     required String text,
     required String voice,
     List<double> timbre = const [],
+    String? adapter,
   }) async {
     final response = await _ask({
-      'preview': {'text': text, 'voice': voice, if (timbre.isNotEmpty) 'vector': timbre},
+      'preview': {
+        'text': text,
+        'voice': voice,
+        'adapter': ?adapter,
+        if (timbre.isNotEmpty) 'vector': timbre,
+      },
     }, timeout: const Duration(minutes: 2));
     return response['wave']! as String;
   }

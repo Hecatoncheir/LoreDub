@@ -1,11 +1,14 @@
 // Copyright (c) 2026 LoreDub contributors.
 // SPDX-License-Identifier: MIT
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../domain/model_package.dart';
 import '../../../l10n/app_localizations.dart';
 import 'model_card_details.dart';
+import 'model_removal.dart';
+import '../compute_names.dart';
+import '../model_names.dart';
 
 /// One package as a card: what it is, how far its download has got, and the
 /// button that fetches it. Only the Whisper builds are drawn this way now, in
@@ -21,6 +24,7 @@ class ModelCard extends StatelessWidget {
     this.choosable = false,
     this.selected = false,
     this.onSelect,
+    this.onRemove,
   });
 
   final ModelInstallState state;
@@ -39,6 +43,25 @@ class ModelCard extends StatelessWidget {
   final bool choosable;
   final bool selected;
   final VoidCallback? onSelect;
+  final VoidCallback? onRemove;
+
+  Future<void> _remove(BuildContext context) async {
+    final l10n = AppLocalizations.of(context);
+    final confirmed = await confirmModelRemoval(
+      context,
+      title: l10n.modelRemoveTitle,
+      message: l10n.modelRemoveMessage(
+        modelTitle(l10n, state.model),
+        formatPackageSize(l10n, state.model.downloadBytes),
+      ),
+    );
+    if (confirmed) onRemove?.call();
+  }
+
+  VoidCallback? _action(BuildContext context) {
+    if (state.installed) return onRemove == null ? null : () => _remove(context);
+    return state.stoppable ? null : onInstall;
+  }
 
   /// Narrower than this the download button goes under the description.
   static const _actionBesideWidth = 600.0;
@@ -56,9 +79,13 @@ class ModelCard extends StatelessWidget {
       onCancel: onCancel,
     );
     final action = OutlinedButton.icon(
-      onPressed: state.installed || state.stoppable ? null : onInstall,
-      icon: Icon(state.installed ? Icons.check_rounded : Icons.download_rounded),
-      label: Text(state.installed ? l10n.modelInstalled : l10n.modelDownload),
+      onPressed: _action(context),
+      icon: Icon(state.installed ? Icons.delete_outline : Icons.download_rounded),
+      label: Text(
+        state.installed
+            ? l10n.modelRemove
+            : '${l10n.modelDownload} · ${formatPackageSize(l10n, state.model.downloadBytes)}',
+      ),
     );
     final body = Padding(
       padding: const EdgeInsets.all(20),

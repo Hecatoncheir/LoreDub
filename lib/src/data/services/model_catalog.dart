@@ -4,7 +4,8 @@
 import '../../domain/model_package.dart';
 import '../../domain/spoken_language.dart';
 
-/// Recognition needs nothing but Whisper: it turns speech in any language
+/// Whisper по умолчанию распознаёт речь и переводит её на английский.
+/// Whisper turns speech in any language
 /// into English on its own. What follows is Russian alone -- a Marian
 /// translator and a Vosk voice. The other languages and every Silero voice
 /// were taken out: Silero's are CC BY-NC, and the dubbing is to be free to
@@ -143,6 +144,16 @@ ModelPackage _voice({
   ],
 );
 
+List<ModelArtifact> _huggingFace(String revision, Map<String, (int, String)> files) => [
+  for (final entry in files.entries)
+    ModelArtifact(
+      fileName: entry.key,
+      url: Uri.parse('https://huggingface.co/$revision/${entry.key}'),
+      byteSize: entry.value.$1,
+      hash: entry.value.$2,
+    ),
+];
+
 /// Read only: a list handed out to every screen must not be changed by one
 /// of them under the others.
 final modelCatalog = List<ModelPackage>.unmodifiable(<ModelPackage>[
@@ -177,6 +188,69 @@ final modelCatalog = List<ModelPackage>.unmodifiable(<ModelPackage>[
     byteSize: 574041195,
     // Fine-tuned without translation data, so it is only asked to transcribe.
     translatesSpeech: false,
+  ),
+
+  ModelPackage(
+    id: gigaAmModelId,
+    version: 'GigaAM-v4',
+    translatesSpeech: false,
+    artifacts: _huggingFace(
+      'istupakov/gigaam-v4-onnx/resolve/8dc5855a691fb7f77081a46bf74c33980647c137',
+      const {
+        'v4_ctc.int8.onnx': (
+          250327515,
+          '5e186aac1fdd2e3a0e6e94a7f80d3ba827b1c28f3a4a68d7aad96f0cf6a1fef9',
+        ),
+        'v4_ctc_e2e_vocab.txt': (
+          843,
+          'c6a37fab667d53c37e66835c90083808daa116c3993c5e93ce518b5a3896de6e',
+        ),
+        'LICENSE.txt': (1061, 'd02ed0afc408cb4ed5eb34b233096ad8c3db8b6751cd9385276a6725dbf92925'),
+      },
+    ),
+  ),
+  ModelPackage(
+    id: omniVoiceModelId,
+    kind: ModelKind.characterVoice,
+    engine: 'OmniVoice',
+    artifacts: _huggingFace(
+      'k2-fsa/OmniVoice/resolve/3fc979d1cd72492cd679c5ac2611e0d7ac047ba1',
+      const {
+        'audio_tokenizer/preprocessor_config.json': (
+          206,
+          'ae61eea88558608ee2fa86d2aec9fce8d99a5ff75d09cb7651ccce21ae1d9084',
+        ),
+        'tokenizer_config.json': (
+          533,
+          '49f78845596a82bf15c83673794bdf9f76f812b11f60ab6a2239d9be65b00676',
+        ),
+        'config.json': (2238, '5e359117e13b420c5e0c925d4aba650d624767131f1d1746928f8b850d5dc372'),
+        'audio_tokenizer/config.json': (
+          2531,
+          'eefb20806f7104e77c9a5277c9df0f9bb8826b08eb1d4e8ab2b9829b6ef9fac1',
+        ),
+        'chat_template.jinja': (
+          4168,
+          'a55ee1b1660128b7098723e0abcd92caa0788061051c62d51cbe87d9cf1974d8',
+        ),
+        'audio_tokenizer/LICENSE': (
+          9171,
+          'ac933dc084d119bd20401956b90d11ae87c248b2da62622cd580d82cdf2fa049',
+        ),
+        'tokenizer.json': (
+          11423986,
+          '408f669b7e2b045fdf54201d815bd364e6667dbd845115da81239c40bc6dcfd1',
+        ),
+        'audio_tokenizer/model.safetensors': (
+          805665628,
+          'fe7c5e8785e0a05833e1bfc3e002ec7f55af21e306b2e7154a448c1f54ccfb0d',
+        ),
+        'model.safetensors': (
+          2450344112,
+          '730839316de585f4c8298ec0e1712efc10fb19c6fa4e36eb741cb8d51ebcf6aa',
+        ),
+      },
+    ),
   ),
 
   // The Tatoeba-Challenge model rather than the 2020 opus-mt-en-ru it

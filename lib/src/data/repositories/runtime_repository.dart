@@ -1,6 +1,8 @@
 // Copyright (c) 2026 LoreDub contributors.
 // SPDX-License-Identifier: MIT
 
+import 'dart:io';
+
 import '../../domain/download_control.dart';
 import '../../domain/runtime_package.dart';
 import '../services/runtime_catalog.dart';
@@ -11,7 +13,7 @@ class RuntimeRepository {
 
   final RuntimeStorageService _storage;
 
-  List<RuntimePackage> get catalog => runtimeCatalog;
+  List<RuntimePackage> get catalog => Platform.isLinux ? const [] : runtimeCatalog;
 
   Future<Set<String>> installedIds() => _storage.installedRuntimeIds();
 

@@ -213,6 +213,8 @@ abstract final class PipelineNodeIds {
   static const source = 'source';
   static const recognition = 'recognition';
   static const translation = 'translation';
+  static const gigaChat = 'gigaChat';
+  static bool isTranslator(String id) => id == translation || id == gigaChat;
   static const voice = 'voice';
   static const mix = 'mix';
   static const output = 'output';
@@ -250,11 +252,20 @@ abstract final class PipelineNodeIds {
   }
 
   /// The stages, in the order they are laid out.
-  static const stages = [source, recognition, translation, voice, mix, output];
+  static const stages = [source, recognition, translation, gigaChat, voice, mix, output];
 
   /// The Screen page's stages: the game's sound and who it says is
   /// speaking, then the line of text from the screen to the output.
-  static const screenStages = [source, detection, screen, translation, voice, mix, output];
+  static const screenStages = [
+    source,
+    detection,
+    screen,
+    translation,
+    gigaChat,
+    voice,
+    mix,
+    output,
+  ];
 
   static const glossaryPrefix = 'glossary:';
 
@@ -401,6 +412,7 @@ class PipelineGraph {
     this.links = const [],
     this.routed = true,
     this.translates = true,
+    this.gigaChat = false,
     this.chained = const {},
     this.scheme = PipelineScheme.live,
   });
@@ -417,6 +429,7 @@ class PipelineGraph {
   /// stands aside with the packs drawn after it, and the text runs from
   /// whisper -- or from the screen -- to the voice.
   final bool translates;
+  final bool gigaChat;
 
   /// Which of the two schemes this is.
   final PipelineScheme scheme;

@@ -13,6 +13,65 @@ class AppLocalizationsRu extends AppLocalizations {
   String get appTitle => 'LoreDub';
 
   @override
+  String get translatorTitle => 'Перевод с английского на русский';
+
+  @override
+  String get translatorNote =>
+      'Выбор переключит озвучку на русский. Marian входит в языковой пакет. GigaChat 3.1 работает через локальную Ollama и самостоятельно выбирает устройство.';
+
+  @override
+  String get ollamaOffline =>
+      'Ollama не отвечает. Запустите её или откройте страницу установки. Затем загрузите GigaChat командой ниже.';
+
+  @override
+  String get ollamaMissingModel =>
+      'Ollama работает. Для загрузки GigaChat 3.1 (6,47 ГБ) выполните команду в терминале.';
+
+  @override
+  String get ollamaReady => 'Ollama доступна. GigaChat 3.1 Q4_K_M установлена.';
+
+  @override
+  String get ollamaInstall => 'Установить Ollama';
+
+  @override
+  String get ollamaRetry => 'Проверить ещё раз';
+
+  @override
+  String get gigaAmNote =>
+      'Английская речь → русский перевод. Распознавание CTC INT8 на CPU. При выборе устанавливается эта пара языков.';
+
+  @override
+  String get omniVoiceNote =>
+      'Русская озвучка персонажей с LoRA. Выбор и обучение в меню карточки персонажа. Веса k2-fsa/OmniVoice распространяются по CC BY-NC для некоммерческого использования.';
+
+  @override
+  String get adapterNote =>
+      'Выберите способ озвучки этой карточки. Включится режим «Голос оригинала». OpenVoice распознаёт персонажа в обоих режимах. LoRA использует OmniVoice для синтеза.';
+
+  @override
+  String get adapterNeedsModel =>
+      'Скачайте OmniVoice в разделе «Модели» и выберите русский язык озвучки.';
+
+  @override
+  String get adapterTrainingNote =>
+      'Для обучения нужна чистая английская запись с карточки длительностью от 1 до 30 секунд. Введите её точный текст. После 24 шагов обучения новый адаптер заменит прежний. Используйте записи с разрешения владельца голоса.';
+
+  @override
+  String get trainAdapter => 'Обучить LoRA';
+
+  @override
+  String get useAdapter => 'Своя LoRA';
+
+  @override
+  String get importAdapter => 'Выбрать .safetensors';
+
+  @override
+  String get adapterTranscript => 'Текст записи на английском';
+
+  @override
+  String get optionalModels => 'ДОПОЛНИТЕЛЬНЫЕ МОДЕЛИ';
+
+  @override
   String get navGroupDubbing => 'ПЕРЕВОД';
 
   @override
@@ -1192,16 +1251,16 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get pythonNote =>
-      'Marian и Vosk запускаются выбранным python.exe. Setup включает готовый runtime.';
+      'Для обработки реплик используется выбранный Python. В установщик входит готовая среда.';
 
   @override
   String get pythonFieldLabel => 'Путь или команда Python';
 
   @override
-  String get pythonFieldHelper => 'Можно указать полный путь или python.exe из PATH.';
+  String get pythonFieldHelper => 'Укажите путь к интерпретатору или его имя из PATH.';
 
   @override
-  String get pythonFieldRequired => 'Укажите python.exe';
+  String get pythonFieldRequired => 'Укажите интерпретатор Python';
 
   @override
   String get pythonSearching => 'Идёт поиск…';
@@ -1233,7 +1292,8 @@ class AppLocalizationsRu extends AppLocalizations {
   String get settingsModelDirectory => 'Каталог моделей';
 
   @override
-  String get modelDirectoryNote => 'Whisper, Marian и Vosk хранятся локально.';
+  String get modelDirectoryNote =>
+      'Загруженные модели хранятся на компьютере. Моделями Ollama управляет сама Ollama.';
 
   @override
   String get openInExplorer => 'Открыть в Explorer';
@@ -1510,41 +1570,41 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String failureWorkerExited(int code, String detail) {
-    return 'Marian/Vosk worker завершился с кодом $code: $detail';
+    return 'Обработчик реплик завершился с кодом $code: $detail';
   }
 
   @override
   String failureWorkerExitedSilently(int code) {
-    return 'Marian/Vosk worker завершился с кодом $code без вывода. Проверьте выбранный python.exe: в нём должны быть torch, transformers и ctranslate2.';
+    return 'Обработчик реплик завершился с кодом $code без вывода. Проверьте установку torch, transformers и ctranslate2 в выбранном Python.';
   }
 
   @override
   String failureWorkerTimeout(String detail) {
-    return 'Marian/Vosk не ответил за 2 минуты. Последний вывод: $detail';
+    return 'Обработчик реплик не ответил за 2 минуты. Последний вывод: $detail';
   }
 
   @override
   String get failureWorkerTimeoutSilent =>
-      'Marian/Vosk не ответил за 2 минуты. Вывода процесса нет.';
+      'Обработчик реплик не ответил за 2 минуты. Вывода процесса нет.';
 
   @override
   String failureWorkerStartTimeout(String detail) {
-    return 'Marian/Vosk не запустился за 5 минут. Последний вывод: $detail';
+    return 'Обработчик реплик не запустился за 5 минут. Последний вывод: $detail';
   }
 
   @override
   String get failureWorkerStartTimeoutSilent =>
-      'Marian/Vosk не запустился за 5 минут. Вывода процесса нет.';
+      'Обработчик реплик не запустился за 5 минут. Вывода процесса нет.';
 
   @override
-  String get failureWorkerNotRunning => 'Marian/Vosk worker не запущен';
+  String get failureWorkerNotRunning => 'Обработчик реплик не запущен';
 
   @override
   String get failureAudioNotDecoded => 'Windows не смог прочитать ни один из этих файлов как звук';
 
   @override
   String failureWorkerFailed(String detail) {
-    return 'Marian/Vosk: $detail';
+    return 'Не удалось обработать реплику. $detail';
   }
 
   @override

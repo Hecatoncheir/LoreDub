@@ -3,18 +3,18 @@
 
 // The characters screen: the cards, the packs and what is dropped on them.
 
-import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lore_dub/src/domain/app_settings.dart';
 import 'package:lore_dub/src/domain/character.dart';
 import 'package:lore_dub/src/domain/pipeline_state.dart' show PipelineStatus;
 import 'package:lore_dub/src/domain/sound_files.dart';
+import 'package:lore_dub/src/ui/characters/bloc/cast_bloc.dart';
+import 'package:lore_dub/src/ui/characters/bloc/voice_capture_bloc.dart';
 import 'package:lore_dub/src/ui/characters/character_pack_area.dart';
 import 'package:lore_dub/src/ui/characters/character_tile.dart';
-import 'package:lore_dub/src/ui/characters/bloc/cast_bloc.dart';
-import 'package:lore_dub/src/ui/shell/bloc/navigation_cubit.dart';
 import 'package:lore_dub/src/ui/common/bloc/session_bloc.dart';
-import 'package:lore_dub/src/ui/characters/bloc/voice_capture_bloc.dart';
+import 'package:lore_dub/src/ui/shell/bloc/navigation_cubit.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:mocktail/mocktail.dart';
 
 import '../../../support/dashboard_harness.dart';

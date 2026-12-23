@@ -6,7 +6,6 @@
 // state put on the screen without the load that would produce it, and the
 // scrollers the pages are driven through.
 
-import 'package:flutter/material.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
@@ -30,18 +29,19 @@ import 'package:lore_dub/src/domain/app_release.dart';
 import 'package:lore_dub/src/domain/app_settings.dart';
 import 'package:lore_dub/src/domain/compute_device.dart';
 import 'package:lore_dub/src/domain/model_package.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:lore_dub/src/domain/pipeline_state.dart'
     show PipelineStatus, SceneSpeaker, TranscriptEntry;
 import 'package:lore_dub/src/domain/runtime_package.dart';
 import 'package:lore_dub/src/domain/spoken_language.dart';
 import 'package:lore_dub/src/ui/characters/bloc/cast_bloc.dart';
-import 'package:lore_dub/src/ui/models/bloc/downloads_bloc.dart';
-import 'package:lore_dub/src/ui/glossary/bloc/glossary_bloc.dart';
-import 'package:lore_dub/src/ui/shell/bloc/navigation_cubit.dart';
+import 'package:lore_dub/src/ui/characters/bloc/voice_capture_bloc.dart';
 import 'package:lore_dub/src/ui/common/bloc/session_bloc.dart';
 import 'package:lore_dub/src/ui/common/bloc/transcript_bloc.dart';
+import 'package:lore_dub/src/ui/glossary/bloc/glossary_bloc.dart';
+import 'package:lore_dub/src/ui/models/bloc/downloads_bloc.dart';
+import 'package:lore_dub/src/ui/shell/bloc/navigation_cubit.dart';
 import 'package:lore_dub/src/ui/shell/bloc/update_bloc.dart';
-import 'package:lore_dub/src/ui/characters/bloc/voice_capture_bloc.dart';
 import 'package:lore_dub/src/ui/shell/dashboard_scaffold.dart';
 import 'package:lore_dub/src/ui/theme.dart';
 import 'package:shared_preferences/shared_preferences.dart';

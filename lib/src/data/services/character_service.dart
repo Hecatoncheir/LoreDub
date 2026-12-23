@@ -1,8 +1,10 @@
 // Copyright (c) 2026 LoreDub contributors.
 // SPDX-License-Identifier: MIT
 
+import 'dart:convert';
 import 'dart:io';
 
+import 'package:crypto/crypto.dart';
 import 'package:path/path.dart' as path;
 
 import '../../domain/character.dart';
@@ -38,6 +40,11 @@ class CharacterService {
     return clips;
   }
 
+  Future<String> adapterFor(String id) async {
+    final key = sha256.convert(utf8.encode(id));
+    return path.join((await _clips()).path, '$key.safetensors');
+  }
+
   /// The clip recorded for [id], or null when the card has none. An import
   /// carries the fingerprint but no audio, so a card can be voiced and still
   /// have nothing to play.
@@ -71,6 +78,8 @@ class CharacterService {
     try {
       final clip = File(path.join((await _clips()).path, '$id.wav'));
       if (await clip.exists()) await clip.delete();
+      final adapter = File(await adapterFor(id));
+      if (await adapter.exists()) await adapter.delete();
     } on FileSystemException {
       // A clip left behind costs a few kilobytes and nothing else.
     }
@@ -101,7 +110,10 @@ class CharacterService {
       failure: FailureCode.charactersImportFailed,
     );
     return CharacterLibrary(
-      characters: [for (final file in read) ...file.characters],
+      characters: [
+        for (final file in read)
+          for (final card in file.characters) card.copyWith(lora: false),
+      ],
       packs: [for (final file in read) ...file.packs],
     );
   }

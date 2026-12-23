@@ -1,7 +1,7 @@
 // Copyright (c) 2026 LoreDub contributors.
 // SPDX-License-Identifier: MIT
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// The head of an area: its number and name on one side, what can be done
 /// to it on the other. In a column too narrow to hold both, the buttons

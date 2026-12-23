@@ -14,7 +14,7 @@ import 'pipeline_layout.dart';
 /// What a scheme's routes are, read off the settings: whether the way in is
 /// drawn, whether the translator stands in the line of text, and -- on the
 /// Screen page's -- whether the voices behind the screen are told apart.
-typedef _Routes = ({bool routed, bool translates, bool hears});
+typedef _Routes = ({bool routed, bool translates, bool gigaChat, bool hears});
 
 /// [scheme]'s routes under [settings].
 ///
@@ -30,11 +30,13 @@ _Routes _routesOf(AppSettings settings, PipelineScheme scheme) => switch (scheme
   PipelineScheme.live => (
     routed: settings.captureRouted,
     translates: settings.translates,
+    gigaChat: settings.usesGigaChat,
     hears: false,
   ),
   PipelineScheme.screen => (
     routed: true,
     translates: settings.screenTranslates,
+    gigaChat: settings.usesGigaChat,
     hears: settings.screenVoices,
   ),
 };
@@ -55,7 +57,7 @@ PipelineGraph buildPipelineGraph({
   final byId = {for (final character in characters) character.id: character};
   final placed = _placedCast(layout.cast, byId);
   final routes = _routesOf(settings, scheme);
-  final (:routed, :translates, hears: _) = routes;
+  final (:routed, :translates, :gigaChat, hears: _) = routes;
   final castAt = {
     for (final (index, placement) in placed.indexed)
       placement.nodeId: layout.positions[placement.nodeId] ?? PipelineLayout.castPlace(index),
@@ -94,11 +96,18 @@ PipelineGraph buildPipelineGraph({
     ],
     links: [
       ..._soundLinks(scheme, routes),
-      ..._lineLinks(glossaries, head: _headOf(scheme), routed: routed, translates: translates),
+      ..._lineLinks(
+        glossaries,
+        head: _headOf(scheme),
+        routed: routed,
+        translates: translates,
+        translator: gigaChat ? PipelineNodeIds.gigaChat : PipelineNodeIds.translation,
+      ),
       ..._castLinks(voiced, carrying, sends),
     ],
     routed: routed,
     translates: translates,
+    gigaChat: gigaChat,
     chained: _chained(placed, byId),
     scheme: scheme,
   );
@@ -164,6 +173,7 @@ _Stop _packStop(String nodeId) => (
 List<PipelineLink> _lineLinks(
   List<GlossaryPlacement> placed, {
   required PipelinePort head,
+  required String translator,
   required bool routed,
   required bool translates,
 }) {
@@ -173,8 +183,8 @@ List<PipelineLink> _lineLinks(
       if (placement.feed == GlossaryFeed.recognition) _packStop(placement.nodeId),
     if (translates) ...[
       (
-        into: const PipelinePort(PipelineNodeIds.translation, PipelineSocket.translationIn),
-        out: const PipelinePort(PipelineNodeIds.translation, PipelineSocket.translatedText),
+        into: PipelinePort(translator, PipelineSocket.translationIn),
+        out: PipelinePort(translator, PipelineSocket.translatedText),
       ),
       for (final placement in placed)
         if (placement.feed == GlossaryFeed.translation) _packStop(placement.nodeId),
@@ -247,7 +257,7 @@ List<PipelineNode> _stageNodes(PipelineLayout layout, PipelineScheme scheme, _Ro
 PipelineNodeKind _kindOf(String stage) => switch (stage) {
   PipelineNodeIds.source => PipelineNodeKind.source,
   PipelineNodeIds.recognition => PipelineNodeKind.recognition,
-  PipelineNodeIds.translation => PipelineNodeKind.translation,
+  PipelineNodeIds.translation || PipelineNodeIds.gigaChat => PipelineNodeKind.translation,
   PipelineNodeIds.voice => PipelineNodeKind.voice,
   PipelineNodeIds.mix => PipelineNodeKind.mix,
   PipelineNodeIds.screen => PipelineNodeKind.screen,
@@ -261,7 +271,8 @@ PipelineNodeKind _kindOf(String stage) => switch (stage) {
 /// for. On Эфир the game's sound feeds everything, and goes only with it.
 bool _unrouted(String stage, PipelineScheme scheme, _Routes routes) => switch (stage) {
   _ when !routes.routed => true,
-  PipelineNodeIds.translation => !routes.translates,
+  PipelineNodeIds.translation => !routes.translates || routes.gigaChat,
+  PipelineNodeIds.gigaChat => !routes.translates || !routes.gigaChat,
   PipelineNodeIds.source ||
   PipelineNodeIds.detection => scheme == PipelineScheme.screen && !routes.hears,
   _ => false,

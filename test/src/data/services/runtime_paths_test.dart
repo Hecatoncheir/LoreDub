@@ -12,6 +12,7 @@ import 'package:path/path.dart' as path;
 import '../../../support/temporary_directory.dart';
 
 void main() {
+  final whisperName = Platform.isLinux ? 'whisper-cli' : 'whisper-cli.exe';
   Future<Directory> createRuntime() async {
     final directory = await Directory.systemTemp.createTemp('lore-dub-runtime');
     addTearDown(() => deleteOnceReleased(directory));
@@ -30,17 +31,19 @@ void main() {
 
     expect(
       whisperExecutablePath(runtimeDirectory: runtime.path),
-      path.join(runtime.path, 'whisper', 'whisper-cli.exe'),
+      path.join(runtime.path, 'whisper', whisperName),
     );
     expect(
       bundledPythonExecutablePath(runtimeDirectory: runtime.path),
-      path.join(runtime.path, 'python', 'python.exe'),
+      Platform.isLinux
+          ? path.join(runtime.path, 'python', 'bin', 'python3')
+          : path.join(runtime.path, 'python', 'python.exe'),
     );
   });
 
-  test('resolves whisper-cli.exe when the runtime is prepared', () async {
+  test('resolves whisper-cli when the runtime is prepared', () async {
     final runtime = await createRuntime();
-    final executable = await createExecutable(runtime, ['whisper', 'whisper-cli.exe']);
+    final executable = await createExecutable(runtime, ['whisper', whisperName]);
 
     expect(
       await resolveWhisperExecutable(runtimeDirectory: runtime.path),
@@ -56,7 +59,7 @@ void main() {
       throwsA(
         isA<LoreDubFailure>()
             .having((error) => error.code, 'code', FailureCode.whisperMissing)
-            .having((error) => error.detail, 'detail', contains('whisper-cli.exe')),
+            .having((error) => error.detail, 'detail', contains(whisperName)),
       ),
     );
   });
@@ -74,7 +77,7 @@ void main() {
 
   test('finds the Vulkan build beside the bundled CPU one', () async {
     final runtime = await createRuntime();
-    final executable = await createExecutable(runtime, ['whisper-vulkan', 'whisper-cli.exe']);
+    final executable = await createExecutable(runtime, ['whisper-vulkan', whisperName]);
 
     expect(
       await resolveWhisperExecutable(
@@ -88,7 +91,7 @@ void main() {
   test('finds the CUDA build where it was downloaded, not where the app lives', () async {
     final bundled = await createRuntime();
     final downloaded = await createRuntime();
-    final executable = await createExecutable(downloaded, ['whisper-cuda', 'whisper-cli.exe']);
+    final executable = await createExecutable(downloaded, ['whisper-cuda', whisperName]);
 
     expect(
       await resolveWhisperExecutable(
@@ -102,7 +105,7 @@ void main() {
 
   test('names the missing GPU binary rather than the CPU one', () async {
     final runtime = await createRuntime();
-    await createExecutable(runtime, ['whisper', 'whisper-cli.exe']);
+    await createExecutable(runtime, ['whisper', whisperName]);
 
     await expectLater(
       resolveWhisperExecutable(

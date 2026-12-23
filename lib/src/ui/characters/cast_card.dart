@@ -1,14 +1,15 @@
 // Copyright (c) 2026 LoreDub contributors.
 // SPDX-License-Identifier: MIT
 
-import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../common/file_dialogs.dart';
 import '../../../l10n/app_localizations.dart';
 import '../../domain/character.dart';
 import '../common/confirm_dialog.dart';
 import 'character_tile.dart';
+import 'voice_adapter_dialog.dart';
 import 'character_tile_actions.dart';
 import 'character_tile_model.dart';
 import 'bloc/cast_bloc.dart';
@@ -106,6 +107,9 @@ class CastCard extends StatelessWidget {
     return CharacterTileActions(
       onRename: (name) => cards.add(CardRenamed(id, name)),
       onDelete: () => _confirmDelete(context),
+      onVoice: !character.isReady || capture.busy.isNotEmpty || capture.running || dubbing
+          ? null
+          : () => showAdapterDialog(context, character),
       onRecord: switch (capture.recordActionFor(id)) {
         RecordAction.start => () => voices.add(RecordingStarted(id)),
         RecordAction.stop => () => voices.add(const RecordingStopped()),

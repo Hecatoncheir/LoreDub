@@ -4,7 +4,6 @@
 // The Screen page's other half: the scheme its reading runs by, switched to
 // by the page's own title, as Эфир's is.
 
-import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lore_dub/l10n/app_localizations.dart';
@@ -16,8 +15,9 @@ import 'package:lore_dub/src/ui/graph/inspector/pipeline_inspector.dart';
 import 'package:lore_dub/src/ui/screen_text/screen_layout.dart';
 import 'package:lore_dub/src/ui/screen_text/screen_title_switch.dart';
 import 'package:lore_dub/src/ui/screen_text/snapshot_panel.dart';
-import 'package:lore_dub/src/ui/shell/dashboard_header.dart';
 import 'package:lore_dub/src/ui/shell/bloc/navigation_cubit.dart';
+import 'package:lore_dub/src/ui/shell/dashboard_header.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../../support/dashboard_harness.dart';
 import '../../../support/mock_blocs.dart';
@@ -115,7 +115,8 @@ void main() {
       'Оригинальный поток',
       'Определение персонажа',
       'Экран',
-      'Перевод',
+      'Marian',
+      'GigaChat 3.1',
       'Реплики',
       'Сведение',
       'Поток',

@@ -1,7 +1,7 @@
 // Copyright (c) 2026 LoreDub contributors.
 // SPDX-License-Identifier: MIT
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Asks before something the player made is thrown away: a card, a pack, a
 /// model, the voices a bank kept. The press that throws it away is the red

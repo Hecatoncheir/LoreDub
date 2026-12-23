@@ -1,6 +1,23 @@
 {
   "@@locale": "en",
   "appTitle": "LoreDub",
+  "translatorTitle": "English to Russian translation",
+  "translatorNote": "Selecting a translator sets Russian dubbing. Marian is bundled with the language pack. GigaChat 3.1 uses local Ollama, which chooses the device.",
+  "ollamaOffline": "Ollama is unavailable. Start it or open the installer page, then download GigaChat with the command below.",
+  "ollamaMissingModel": "Ollama is running. Run this command in a terminal to download GigaChat 3.1 (6.47 GB).",
+  "ollamaReady": "Ollama is available. GigaChat 3.1 Q4_K_M is installed.",
+  "ollamaInstall": "Install Ollama",
+  "ollamaRetry": "Check again",
+  "gigaAmNote": "English speech → Russian dubbing. CTC INT8 on CPU. Selecting this model sets both languages.",
+  "omniVoiceNote": "Russian character voices with LoRA. Select and train an adapter in the character menu. The k2-fsa/OmniVoice weights are CC BY-NC for non-commercial use.",
+  "adapterNote": "Choose how to dub this character. Original voice mode will turn on. OpenVoice identifies the character in both modes. LoRA uses OmniVoice for synthesis.",
+  "adapterNeedsModel": "Download OmniVoice in Models and select Russian dubbing.",
+  "adapterTrainingNote": "Use a clean English recording from the card, 1 to 30 seconds long. Enter its exact transcript. After 24 training steps the new adapter replaces the old one. Use recordings with the speaker’s permission.",
+  "trainAdapter": "Train LoRA",
+  "useAdapter": "Use saved LoRA",
+  "importAdapter": "Choose .safetensors",
+  "adapterTranscript": "English transcript",
+  "optionalModels": "OPTIONAL MODELS",
   "navGroupDubbing": "DUBBING",
   "navGroupSetup": "SETUP",
   "liveViewDubbing": "Dubbing",
@@ -932,7 +949,7 @@
       }
     }
   },
-  "failureWorkerExited": "The Marian/Vosk worker exited with code {code}: {detail}",
+  "failureWorkerExited": "The inference worker exited with code {code}: {detail}",
   "@failureWorkerExited": {
     "placeholders": {
       "code": {
@@ -943,7 +960,7 @@
       }
     }
   },
-  "failureWorkerExitedSilently": "The Marian/Vosk worker exited with code {code} without a word. Check the python.exe you picked: it needs torch, transformers and ctranslate2.",
+  "failureWorkerExitedSilently": "The inference worker exited with code {code} without a word. Check the python.exe you picked: it needs torch, transformers and ctranslate2.",
   "@failureWorkerExitedSilently": {
     "placeholders": {
       "code": {
@@ -951,7 +968,7 @@
       }
     }
   },
-  "failureWorkerTimeout": "Marian/Vosk did not answer within 2 minutes. Last output: {detail}",
+  "failureWorkerTimeout": "The inference worker did not answer within 2 minutes. Last output: {detail}",
   "@failureWorkerTimeout": {
     "placeholders": {
       "detail": {
@@ -959,8 +976,8 @@
       }
     }
   },
-  "failureWorkerTimeoutSilent": "Marian/Vosk did not answer within 2 minutes, and printed nothing.",
-  "failureWorkerStartTimeout": "Marian/Vosk did not start within 5 minutes. Last output: {detail}",
+  "failureWorkerTimeoutSilent": "The inference worker did not answer within 2 minutes, and printed nothing.",
+  "failureWorkerStartTimeout": "The inference worker did not start within 5 minutes. Last output: {detail}",
   "@failureWorkerStartTimeout": {
     "placeholders": {
       "detail": {
@@ -968,10 +985,10 @@
       }
     }
   },
-  "failureWorkerStartTimeoutSilent": "Marian/Vosk did not start within 5 minutes, and printed nothing.",
-  "failureWorkerNotRunning": "The Marian/Vosk worker is not running",
+  "failureWorkerStartTimeoutSilent": "The inference worker did not start within 5 minutes, and printed nothing.",
+  "failureWorkerNotRunning": "The inference worker is not running",
   "failureAudioNotDecoded": "Windows could not read any of those files as sound",
-  "failureWorkerFailed": "Marian/Vosk: {detail}",
+  "failureWorkerFailed": "Processing: {detail}",
   "@failureWorkerFailed": {
     "placeholders": {
       "detail": {

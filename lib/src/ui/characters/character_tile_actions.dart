@@ -11,6 +11,7 @@ class CharacterTileActions {
     required this.onRename,
     required this.onDelete,
     this.onRecord,
+    this.onVoice,
     this.onPlay,
     this.onPreview,
     this.onStopSound,
@@ -24,6 +25,7 @@ class CharacterTileActions {
 
   /// Null while another card records, or while no session runs.
   final VoidCallback? onRecord;
+  final VoidCallback? onVoice;
 
   /// Plays back what this card was recorded from. Null when the card has no
   /// clip of its own — an imported one carries the fingerprint and no audio.

@@ -1,10 +1,10 @@
 // Copyright (c) 2026 LoreDub contributors.
 // SPDX-License-Identifier: MIT
 
-import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lore_dub/src/ui/common/tile_edge.dart';
 import 'package:lore_dub/src/ui/theme.dart';
+import 'package:material_ui/material_ui.dart';
 
 void main() {
   const colors = LoreDubColors.light;

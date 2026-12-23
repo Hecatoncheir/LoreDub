@@ -168,7 +168,7 @@ class PhraseProcessor {
       if (run == null || config == null || lines == null) return;
       final result = await _inference.processSegment(
         wavePath: wavePath,
-        whisperModel: config.worker.models.whisper!,
+        whisperModel: config.worker.models.whisper,
         threads: config.worker.threads,
         translateSpeech: lines.translateSpeech,
         roughRecognition: lines.roughRecognition,

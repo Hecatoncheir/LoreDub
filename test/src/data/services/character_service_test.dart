@@ -23,6 +23,20 @@ void main() {
 
   tearDown(() => deleteOnceReleased(temp));
 
+  test('адаптер хранится рядом с записью, не переносится при импорте и удаляется с ней', () async {
+    const card = Character(id: 'a', name: 'Страж', vector: [1], lora: true);
+    const library = CharacterLibrary(characters: [card]);
+    final adapter = File(await service.adapterFor('a'));
+    await adapter.writeAsString('weights');
+    await service.save(library);
+    expect((await service.load()).characters.single.lora, isTrue);
+    final exported = path.join(temp.path, 'export.json');
+    await service.exportTo(exported, library);
+    expect((await service.readFiles([exported])).characters.single.lora, isFalse);
+    await service.removeClip('a');
+    expect(adapter.existsSync(), isFalse);
+  });
+
   const guard = Character(
     id: 'a1',
     name: 'Стражник',

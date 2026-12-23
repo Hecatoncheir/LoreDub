@@ -1,7 +1,7 @@
 // Copyright (c) 2026 LoreDub contributors.
 // SPDX-License-Identifier: MIT
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// A card arriving on the canvas: it comes up rather than appearing whole,
 /// so a card drawn from the toolbar is seen arriving and the scheme lays

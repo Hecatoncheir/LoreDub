@@ -447,7 +447,7 @@ class _Inference extends Fake implements LocalInferenceService {
   @override
   Future<InferenceResult?> processSegment({
     required String wavePath,
-    required String whisperModel,
+    required String? whisperModel,
     required int threads,
     bool translateSpeech = true,
     double? speed,

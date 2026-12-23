@@ -161,25 +161,27 @@ LETTER_NAMES = {
 }
 
 
+def _sound_at(word, at):
+    # Начальное y в York звучит как согласный, в середине Mystery — как гласный.
+    if at == 0 and word.startswith("y"):
+        return "y", "й"
+    for piece, sound in TRANSLITERATION:
+        if word.startswith(piece, at):
+            return piece, sound
+    return word[at], word[at]
+
+
 def transliterated(word):
-    """[word] written in Cyrillic, to be read aloud rather than understood."""
+    """Транслитерация имени для произношения русским голосом."""
     if len(word) == 1:
-        # Left in lower case: a letter on its own carries no sentence, and
-        # "Нажмите Эф" would be a capital in the middle of one.
         return LETTER_NAMES.get(word.lower(), word)
     lowered = SILENT_E.sub(r"\1", word.lower())
     said = []
     at = 0
     while at < len(lowered):
-        for piece, sound in TRANSLITERATION:
-            if lowered.startswith(piece, at):
-                # "York" opens on a consonant, "Mystery" carries a vowel.
-                said.append("й" if piece == "y" and at == 0 else sound)
-                at += len(piece)
-                break
-        else:
-            said.append(lowered[at])
-            at += 1
+        piece, sound = _sound_at(lowered, at)
+        said.append(sound)
+        at += len(piece)
     written = "".join(said)
     return written.capitalize() if word[:1].isupper() else written
 
@@ -253,32 +255,32 @@ class Glossary:
         # punctuation and nothing else keeps what it had.
         return collapsed.strip(cls.EDGE + " ") or collapsed
 
-    def replace(self, written):
-        """Reads what the interface keeps, which is also what it sends when
-        the player edits an entry while a session runs."""
-        names, phrases, words = {}, {}, []
-        # A file of the wrong shape is a glossary not written yet, rather than
-        # a worker that will not start.
-        entries = written.get("entries") if isinstance(written, dict) else None
-        for entry in entries if isinstance(entries, list) else []:
+    @staticmethod
+    def _entries(written):
+        """Пропускаем повреждённые записи, сохраняя порядок остальных."""
+        if not isinstance(written, dict) or not isinstance(written.get("entries"), list):
+            return
+        for entry in written["entries"]:
             if not isinstance(entry, dict):
                 continue
             source = str(entry.get("source") or "").strip()
-            reading = str(entry.get("reading") or "").strip()
+            if not source:
+                continue
             kind = entry.get("kind")
-            # A phrase the player silenced carries no reading, and that is
-            # the whole of it: the sentence leaves the line rather than being
-            # said. Everything else needs both halves to mean anything.
-            silent = kind == "phrase" and entry.get("silent") is True
-            if not source or (not reading and not silent):
-                continue
-            if silent:
-                phrases[self._key(source)] = ""
-                continue
+            reading = str(entry.get("reading") or "").strip()
+            # Отключённая фраза подавляет озвучку даже при наличии перевода.
+            if kind == "phrase" and entry.get("silent") is True:
+                yield kind, source, ""
+            elif reading:
+                yield kind, source, reading
+
+    def replace(self, written):
+        """Одновременно заменяем три части словаря после загрузки или правки."""
+        names, phrases, words = {}, {}, []
+        for kind, source, reading in self._entries(written):
             if kind == "word":
-                # Compiled once: this runs over every line, and a word is
-                # looked for whether or not it is there.
-                words.append((re.compile(rf"\b{re.escape(source)}\b", re.IGNORECASE), reading))
+                pattern = re.compile(rf"\b{re.escape(source)}\b", re.IGNORECASE)
+                words.append((pattern, reading))
             elif kind == "phrase":
                 phrases[self._key(source)] = reading
             else:

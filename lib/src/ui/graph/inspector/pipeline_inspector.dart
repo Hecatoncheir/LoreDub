@@ -5,7 +5,7 @@ import '../node_faces.dart';
 import '../../theme.dart';
 import '../node_panel_theme.dart';
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../../../l10n/app_localizations.dart';
 import '../../../domain/compute_device.dart';

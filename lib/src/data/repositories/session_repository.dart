@@ -275,7 +275,8 @@ class SessionRepository {
     required String text,
     required String voice,
     List<double> timbre = const [],
-  }) => _nativeEngine.previewVoice(text: text, voice: voice, timbre: timbre);
+    String? adapter,
+  }) => _nativeEngine.previewVoice(text: text, voice: voice, timbre: timbre, adapter: adapter);
 
   /// Starts the session the characters screen records with: the game's audio
   /// and the converter that measures a voice, without the translator or the

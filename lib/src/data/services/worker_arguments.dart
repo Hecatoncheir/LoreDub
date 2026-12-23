@@ -4,6 +4,7 @@
 import 'package:path/path.dart' as path;
 
 import '../../domain/compute_device.dart';
+import '../../domain/ollama.dart';
 import '../../domain/session_config.dart';
 import 'runtime_catalog.dart';
 
@@ -71,7 +72,15 @@ List<String> _modelArguments(WorkerPlan plan) {
   final translation = plan.models.translation ?? '';
   final speech = plan.models.speech ?? '';
   return [
-    if (translation.isNotEmpty) ...['--translation-model', translation],
+    if (plan.models.gigaAm case final model?) ...['--gigaam-model', model],
+    if (plan.models.omniVoice case final directory?) ...['--omni-model', directory],
+    if (plan.models.gigaChat) ...[
+      '--ollama-model',
+      gigaChatModel,
+    ] else if (translation.isNotEmpty) ...[
+      '--translation-model',
+      translation,
+    ],
     if (speech.isNotEmpty) ...[
       '--tts-model',
       speech,

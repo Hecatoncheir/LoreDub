@@ -23,7 +23,8 @@ namespace wave_file {
 inline constexpr double kPeak = 28000.0;
 inline constexpr double kLoudestGain = 8.0;
 
-inline bool WriteMono(const std::wstring& filename, std::vector<int16_t> samples,
+template <typename Path>
+inline bool WriteMono(const Path& filename, std::vector<int16_t> samples,
                       uint32_t sample_rate) {
   if (samples.empty()) return false;
   int peak = 1;

@@ -203,6 +203,29 @@ BANK_MIN_SECONDS = 1.5
 BANK_LIMIT = 256
 
 
+def _records(path, key):
+    """Файл может отсутствовать или содержать данные другой версии."""
+    if not path:
+        return []
+    try:
+        data = json.loads(pathlib.Path(path).read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return []
+    records = data.get(key) if isinstance(data, dict) else None
+    return records if isinstance(records, list) else []
+
+
+def _fingerprint(value):
+    """Повреждённая запись не должна мешать загрузке остальных голосов."""
+    try:
+        vector = np.asarray(value, dtype=np.float32)
+    except (ValueError, TypeError, OverflowError):
+        return None
+    if vector.ndim != 1 or not vector.size or not np.all(np.isfinite(vector)):
+        return None
+    return vector
+
+
 class VoiceBank:
     """The voices of one game's characters, kept between sessions.
 
@@ -220,27 +243,16 @@ class VoiceBank:
         self.voices = []
         # One entry per voice: {"gender": str|None, "voice": str|None}.
         self.details = []
-        if self.path is None:
-            return
-        try:
-            data = json.loads(self.path.read_text(encoding="utf-8"))
-            for voice in data.get("voices", []):
-                # Version 1 wrote bare fingerprints; a bank from it keeps its
-                # characters and earns their genders and voices again.
-                detail = voice if isinstance(voice, dict) else {}
-                vector = np.asarray(detail.get("vector", voice), dtype=np.float32)
-                if vector.ndim == 1 and vector.size and np.all(np.isfinite(vector)):
-                    self.voices.append(vector)
-                    self.details.append(
-                        {
-                            "gender": detail.get("gender") or None,
-                            "voice": detail.get("voice") or None,
-                        }
-                    )
-        except (OSError, ValueError, AttributeError, TypeError):
-            # A missing or damaged bank starts empty; the next voice rewrites it.
-            self.voices = []
-            self.details = []
+        for voice in _records(self.path, "voices"):
+            # В первой версии сохранялся только вектор без имени голоса и пола.
+            detail = voice if isinstance(voice, dict) else {}
+            vector = _fingerprint(detail.get("vector", voice))
+            if vector is None:
+                continue
+            self.voices.append(vector)
+            self.details.append(
+                {"gender": detail.get("gender") or None, "voice": detail.get("voice") or None}
+            )
 
     def __len__(self):
         return len(self.voices)
@@ -302,17 +314,11 @@ class CharacterCast:
 
     def __init__(self, path):
         self.entries = []
-        if not path:
-            return
-        try:
-            data = json.loads(pathlib.Path(path).read_text(encoding="utf-8"))
-        except (OSError, ValueError):
-            return
-        for entry in data.get("characters", []) if isinstance(data, dict) else []:
+        for entry in _records(path, "characters"):
             if not isinstance(entry, dict):
                 continue
-            vector = np.asarray(entry.get("vector", []), dtype=np.float32)
-            if vector.ndim != 1 or not vector.size or not np.all(np.isfinite(vector)):
+            vector = _fingerprint(entry.get("vector"))
+            if vector is None:
                 continue
             self.entries.append(
                 {
@@ -322,6 +328,7 @@ class CharacterCast:
                     # The card the player asked to be read in place of this
                     # one, wherever it is recognized.
                     "voicedBy": entry.get("voicedBy") or None,
+                    "lora": entry.get("lora") is True,
                     "vector": vector,
                 }
             )

@@ -1242,7 +1242,7 @@ being detected again for every phrase, which costs a full extra encoder pass.
 
 ## Development on Windows
 
-Install Flutter stable, Visual Studio 2022 with **Desktop development with
+Install Flutter 3.50.4 stable, Visual Studio 2022 with **Desktop development with
 C++**, and Inno Setup 6. Then run:
 
 ```powershell

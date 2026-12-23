@@ -30,9 +30,9 @@ Set-Location (Join-Path $PSScriptRoot "..")
 # its tool is not the ratchet CI holds.
 $RuffVersion = "0.16.8"
 $NumpyVersion = "2.2.6"
-$ComplexityVersion = "0.2.4"
-$LinterVersion = "4.4.0"
-$BlocToolsVersion = "0.1.0-dev.24"
+$ComplexityVersion = "2.1.0"
+$LinterVersion = "4.4.5"
+$BlocToolsVersion = "0.1.0-dev.28"
 
 $Started = Get-Date
 $Steps = 0
@@ -69,7 +69,7 @@ Step "ruff" {
 }
 Step "native tests" { powershell -ExecutionPolicy Bypass -File tool/native_tests.ps1 }
 Step "native code analysis" { powershell -ExecutionPolicy Bypass -File tool/native_analyze.ps1 }
-Step "screenshots still match the interface" { flutter test test/screenshots.dart }
+# Сравнение снимков перенесено в Linux CI из-за различий отрисовки шрифтов.
 Step "cognitive complexity does not grow" {
   Invoke-Native { dart pub global activate cognitive_complexity $ComplexityVersion }
   dart pub global run cognitive_complexity --git-diff=$Base --fail-on-increase --fail-threshold 15 lib

@@ -12,6 +12,7 @@
 /// downloads in with it.
 library;
 
+import 'app_settings.dart';
 import 'pipeline_graph.dart';
 
 class SavedPipeline {
@@ -20,6 +21,7 @@ class SavedPipeline {
     required this.name,
     this.scheme = PipelineScheme.live,
     this.captureRouted = true,
+    this.translator,
     this.layout = PipelineLayout.standard,
     this.readers = const {},
     this.activePacks,
@@ -38,6 +40,7 @@ class SavedPipeline {
   /// Screen page, which is whether the voices behind the screen are told
   /// apart. Kept under the name the first of the two gave it.
   final bool captureRouted;
+  final Translator? translator;
 
   /// Where the nodes sit, which cards are drawn, which of them the game is
   /// expected to speak and which of them are cut out of the mix.
@@ -60,6 +63,7 @@ class SavedPipeline {
     name: name ?? this.name,
     scheme: scheme,
     captureRouted: captureRouted,
+    translator: translator,
     layout: layout ?? this.layout,
     readers: readers,
     activePacks: activePacks,
@@ -72,6 +76,7 @@ class SavedPipeline {
     // the file it was before there were two.
     if (scheme != PipelineScheme.live) 'scheme': scheme.name,
     'captureRouted': captureRouted,
+    'translator': ?translator?.name,
     'layout': layout.toJson(),
     'readers': readers,
     // Sorted so the file is the same file when nothing was changed.
@@ -87,29 +92,31 @@ class SavedPipeline {
     final scheme =
         PipelineScheme.values.where((value) => value.name == json['scheme']).firstOrNull ??
         PipelineScheme.live;
+    final layout = PipelineLayout.fromJson(json['layout'], scheme: scheme);
+    final name = json['name'];
+    final capture = json['captureRouted'];
     return SavedPipeline(
       id: id,
-      name: json['name'] as String? ?? '',
+      name: name is String ? name : '',
       scheme: scheme,
-      // A scheme written before the subtitles moved off the graph carries a
-      // `captureMode` as well; there is one route now, and it is ignored.
-      captureRouted: json['captureRouted'] as bool? ?? true,
-      // A scheme written while the cast was one switch says so with a
-      // `castRouted` of its own: every card it draws comes back cut out of
-      // the mix, which is the same scheme a card at a time.
-      layout: switch (PipelineLayout.fromJson(json['layout'], scheme: scheme)) {
-        final layout when json['castRouted'] == false => layout.copyWith(
-          silent: {for (final placement in layout.cast) placement.characterId},
-        ),
-        final layout => layout,
-      },
-      readers: {
-        for (final entry in (json['readers'] as Map<Object?, Object?>? ?? const {}).entries)
-          if (entry.key case final String character)
-            character: entry.value is String ? entry.value! as String : null,
-      },
+      translator: Translator.values.where((value) => value.name == json['translator']).firstOrNull,
+      captureRouted: capture is bool ? capture : true,
+      // В старых схемах один выключатель отключал сразу всех персонажей.
+      layout: json['castRouted'] == false
+          ? layout.copyWith(silent: layout.characters.toSet())
+          : layout,
+      readers: _readersFrom(json['readers']),
       activePacks: _packsFrom(json['activePacks']),
     );
+  }
+
+  static Map<String, String?> _readersFrom(Object? json) {
+    if (json is! Map<Object?, Object?>) return {};
+    final readers = <String, String?>{};
+    for (final MapEntry(:key, :value) in json.entries) {
+      if (key is String) readers[key] = value is String ? value : null;
+    }
+    return readers;
   }
 
   /// The packs a scheme switched on, or null for one kept before it said.

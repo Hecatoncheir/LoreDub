@@ -4,7 +4,6 @@
 // The page that reads the screen: its session, its snippets and its frame.
 
 import 'package:flutter/gestures.dart' show PointerDeviceKind;
-import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lore_dub/src/data/services/model_catalog.dart';
 import 'package:lore_dub/src/data/services/settings_service.dart';
@@ -13,10 +12,10 @@ import 'package:lore_dub/src/domain/capture_sources.dart';
 import 'package:lore_dub/src/domain/game_process.dart';
 import 'package:lore_dub/src/domain/model_package.dart';
 import 'package:lore_dub/src/domain/ocr_region.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:lore_dub/src/domain/pipeline_state.dart'
     show PipelineSession, PipelineStatus, TranscriptEntry;
 import 'package:lore_dub/src/domain/screen_reading.dart';
-import 'package:lore_dub/src/ui/shell/bloc/navigation_cubit.dart';
 import 'package:lore_dub/src/ui/common/bloc/session_bloc.dart';
 import 'package:lore_dub/src/ui/common/bloc/transcript_bloc.dart';
 import 'package:lore_dub/src/ui/screen_text/screen_language_and_voice.dart';
@@ -24,6 +23,7 @@ import 'package:lore_dub/src/ui/screen_text/snippet_only_card.dart';
 import 'package:lore_dub/src/ui/screen_text/subtitle_frame_card.dart';
 import 'package:lore_dub/src/ui/screen_text/text_language_picker.dart';
 import 'package:lore_dub/src/ui/settings/voice_choice_field.dart';
+import 'package:lore_dub/src/ui/shell/bloc/navigation_cubit.dart';
 import 'package:mocktail/mocktail.dart';
 
 import '../../../support/dashboard_harness.dart';
@@ -291,7 +291,7 @@ void main() {
       await tester.tap(find.text('Весь экран'));
       await tester.pumpAndSettle();
 
-      expect(cubits.settings.settings.readsWholeScreen, isTrue);
+      expect(cubits.settingsRepository.settings.readsWholeScreen, isTrue);
       expect(startButton(tester).onPressed, isNotNull);
       expect(find.textContaining('Читается всё, что на экране'), findsOneWidget);
       expect(find.textContaining('% экрана'), findsOneWidget, reason: 'the frame says of what');
@@ -476,7 +476,7 @@ void main() {
       await dragOnScreen(tester, onScreen(tester, 0.1, 0.1), onScreen(tester, 0.6, 0.4));
 
       const drawn = OcrRegion(left: 0.1, top: 0.1, right: 0.6, bottom: 0.4);
-      expectRegion(cubits.settings.settings.ocrRegion, drawn);
+      expectRegion(cubits.settingsRepository.settings.ocrRegion, drawn);
       expectRegion((await SettingsService().load()).ocrRegion, drawn);
       expect(find.text('Рамка 50 × 30% окна, отступ 10% слева и 10% сверху'), findsOneWidget);
     });
@@ -490,7 +490,7 @@ void main() {
       await dragOnScreen(tester, onScreen(tester, 0.4, 0.75), onScreen(tester, 0.5, 0.65));
 
       expectRegion(
-        cubits.settings.settings.ocrRegion,
+        cubits.settingsRepository.settings.ocrRegion,
         const OcrRegion(left: 0.3, top: 0.5, right: 0.7, bottom: 0.8),
       );
     });
@@ -504,7 +504,7 @@ void main() {
       await dragOnScreen(tester, onScreen(tester, 0.6, 0.9), onScreen(tester, 0.8, 0.95));
 
       expectRegion(
-        cubits.settings.settings.ocrRegion,
+        cubits.settingsRepository.settings.ocrRegion,
         const OcrRegion(left: 0.2, top: 0.6, right: 0.8, bottom: 0.95),
       );
     });
@@ -518,7 +518,7 @@ void main() {
       await tester.tap(find.text('Сбросить'));
       await tester.pumpAndSettle();
 
-      expect(cubits.settings.settings.ocrRegion, OcrRegion.standard);
+      expect(cubits.settingsRepository.settings.ocrRegion, OcrRegion.standard);
     });
 
     testWidgets('leaves the frame alone while dubbing', (tester) async {
@@ -526,7 +526,7 @@ void main() {
 
       await dragOnScreen(tester, onScreen(tester, 0.1, 0.1), onScreen(tester, 0.6, 0.4));
 
-      expect(cubits.settings.settings.ocrRegion, OcrRegion.standard);
+      expect(cubits.settingsRepository.settings.ocrRegion, OcrRegion.standard);
     });
   });
 }

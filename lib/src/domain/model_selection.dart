@@ -38,32 +38,26 @@ class ModelSelection {
 
   /// Every dubbing language with its translator and voice, in catalogue order.
   List<LanguagePair> get languagePairs {
-    final languages = <String>[];
-    for (final state in models) {
-      final language = state.model.language;
-      final paired =
-          state.model.kind == ModelKind.translation || state.model.kind == ModelKind.speech;
-      if (language != null && paired && !languages.contains(language)) languages.add(language);
-    }
-    ModelInstallState? find(ModelKind kind, String language) {
-      for (final state in models) {
-        if (state.model.kind == kind && state.model.language == language) return state;
-      }
-      return null;
-    }
-
+    final languages = <String>{
+      for (final state in models)
+        if (state.model.kind == ModelKind.translation || state.model.kind == ModelKind.speech)
+          ?state.model.language,
+    };
     return [
       for (final language in languages)
         LanguagePair(
           language: language,
-          translation: find(ModelKind.translation, language),
-          speech: find(ModelKind.speech, language),
+          translation: settings.gigaChatFor(language)
+              ? null
+              : _forLanguage(ModelKind.translation, language),
+          speech: _forLanguage(ModelKind.speech, language),
         ),
     ];
   }
 
   /// The converter the original voice needs, if the catalogue has one.
   ModelInstallState? get voiceConverter => voiceConverters.firstOrNull;
+  ModelInstallState? get omniVoice => ofKind(ModelKind.characterVoice).firstOrNull;
 
   /// Whether a voice can be recorded at all: the converter is what measures
   /// one, and it is downloaded on the models screen.
@@ -96,14 +90,12 @@ class ModelSelection {
   bool get keepsVoiceBank => settings.voiceBank && needsVoiceConverter;
 
   /// The package for the language being dubbed into, if the catalogue has one.
-  ModelInstallState? forTargetLanguage(ModelKind kind) {
-    for (final state in models) {
-      if (state.model.kind == kind && state.model.language == settings.targetLanguage) {
-        return state;
-      }
-    }
-    return null;
-  }
+  ModelInstallState? forTargetLanguage(ModelKind kind) =>
+      _forLanguage(kind, settings.targetLanguage);
+
+  ModelInstallState? _forLanguage(ModelKind kind, String language) => models
+      .where((state) => state.model.kind == kind && state.model.language == language)
+      .firstOrNull;
 
   /// The recognition model in use: the one the user picked, or the first the
   /// catalogue lists when the choice is unset or names a model that is gone.
@@ -174,11 +166,14 @@ class ModelSelection {
 
   /// Only the pair for the chosen language has to be present, not the whole
   /// catalogue: a player dubbing into Russian owes nothing to the French voice.
+  bool get _translatorReady =>
+      settings.usesGigaChat || (forTargetLanguage(ModelKind.translation)?.installed ?? false);
+
   bool get requiredModelsInstalled {
     if (models.isEmpty) return false;
     if (!(recognition?.installed ?? false)) return false;
     final pairInstalled =
-        (!translates || (forTargetLanguage(ModelKind.translation)?.installed ?? false)) &&
+        (!translates || _translatorReady) &&
         (forTargetLanguage(ModelKind.speech)?.installed ?? false);
     return pairInstalled && (!clonesVoice || (voiceConverter?.installed ?? false));
   }
@@ -188,13 +183,17 @@ class ModelSelection {
   /// voiced as it is, and no translator is loaded for it.
   bool get screenTranslates => settings.screenTranslates;
 
+  bool get needsMarian => translates && !settings.usesGigaChat;
+  bool get needsScreenMarian => screenTranslates && !settings.usesGigaChat;
+  bool get needsScreenGigaChat => screenTranslates && settings.usesGigaChat;
+
   /// What the screen session needs: the voice of the dubbing language, and
   /// the translator where it translates. It reads the screen, so whisper
   /// plays no part, and text on a screen has no audio for the original
   /// voice to follow.
   bool get screenModelsInstalled =>
       models.isNotEmpty &&
-      (!screenTranslates || (forTargetLanguage(ModelKind.translation)?.installed ?? false)) &&
+      (!screenTranslates || _translatorReady) &&
       (forTargetLanguage(ModelKind.speech)?.installed ?? false);
 
   /// What the Screen page offers to read and say, chosen together: every
@@ -217,7 +216,7 @@ class ModelSelection {
   /// Whether a language is ready to dub into: its voice on disk, and its
   /// translator too where it has one. English has none to wait for.
   bool isLanguageReady(String language) {
-    var translation = false;
+    var translation = settings.gigaChatFor(language);
     var speech = false;
     for (final state in models) {
       if (state.model.language != language || !state.installed) continue;

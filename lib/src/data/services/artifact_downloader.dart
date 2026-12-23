@@ -47,6 +47,7 @@ Future<DownloadOutcome> downloadArtifacts(
   );
   for (final artifact in artifacts) {
     final destination = File(path.join(directory.path, artifact.fileName));
+    await destination.parent.create(recursive: true);
     final partial = File('${destination.path}.part');
     // Already here and whole from an earlier run: nothing to fetch.
     if (await destination.exists() && await verifyArtifact(destination, artifact)) {

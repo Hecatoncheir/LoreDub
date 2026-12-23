@@ -74,7 +74,7 @@ final class SettingsOpened extends SettingsEvent {
 }
 
 /// The player set [settings] as a whole: what a field, a switch or a slider
-/// writes, made from [SettingsBloc.settings] as they stand.
+/// writes, made from [SettingsState.settings] as they stand.
 final class SettingsChanged extends SettingsEvent {
   const SettingsChanged(this.settings);
 
@@ -176,21 +176,21 @@ class SettingsBloc extends Bloc<SettingsEvent, SettingsState> {
     on<_SettingsMoved>((event, emit) => emit(state.copyWith(settings: event.settings)));
     on<SettingsChanged>((event, emit) => _settings.save(event.settings));
     on<TargetLanguageChosen>(
-      (event, emit) => _settings.save(settings.withTargetLanguage(event.language)),
+      (event, emit) => _settings.save(_settings.settings.withTargetLanguage(event.language)),
     );
     on<ScreenLanguageChosen>(
       (event, emit) => _settings.save(
-        settings.withScreenLanguages(text: event.text, dubbing: event.dubbing),
+        _settings.settings.withScreenLanguages(text: event.text, dubbing: event.dubbing),
       ),
     );
     on<RecognitionModelChosen>(
-      (event, emit) => _settings.save(settings.copyWith(whisperModel: event.id)),
+      (event, emit) => _settings.save(_settings.settings.withRecognitionModel(event.id)),
     );
     on<ComputeDeviceChosen>(
-      (event, emit) => _settings.save(settings.withComputeDevice(event.device)),
+      (event, emit) => _settings.save(_settings.settings.withComputeDevice(event.device)),
     );
     on<StageBackendPinned>(
-      (event, emit) => _settings.save(settings.withBackend(event.stage, event.backend)),
+      (event, emit) => _settings.save(_settings.settings.withBackend(event.stage, event.backend)),
     );
     on<PythonSearched>(_onPythonSearched);
     on<VoiceBankCleared>(_onBankCleared);
@@ -215,10 +215,6 @@ class SettingsBloc extends Bloc<SettingsEvent, SettingsState> {
   final FailureSink _errors;
   late final StreamSubscription<AppSettings> _written;
   late final StreamSubscription<EngineEvent> _engine;
-
-  /// The settings as they stand, which is what a widget writing one of them
-  /// builds the whole from: the repository's, never a copy an event behind.
-  AppSettings get settings => _settings.settings;
 
   Future<void> _onOpened(SettingsOpened event, Emitter<SettingsState> emit) async {
     // What was read is shown as it is read: the repository's echo of the
@@ -266,7 +262,7 @@ class SettingsBloc extends Bloc<SettingsEvent, SettingsState> {
         emit(state.copyWith(rejectedPython: result.rejected));
         return;
       }
-      await _settings.save(settings.copyWith(pythonExecutable: executable));
+      await _settings.save(_settings.settings.copyWith(pythonExecutable: executable));
     } catch (exception) {
       _errors.report(LoreDubFailure(FailureCode.pythonSearchFailed, detail: '$exception'));
     } finally {

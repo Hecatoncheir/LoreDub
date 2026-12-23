@@ -2,7 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
-import 'package:flutter_localizations/flutter_localizations.dart';
+import 'package:material_ui/material_ui.dart' show GlobalMaterialLocalizations;
 import 'package:intl/intl.dart' as intl;
 
 import 'app_localizations_en.dart';
@@ -76,8 +76,7 @@ abstract class AppLocalizations {
   /// delegates.
   ///
   /// Returns a list of localizations delegates containing this delegate along with
-  /// GlobalMaterialLocalizations.delegate, GlobalCupertinoLocalizations.delegate,
-  /// and GlobalWidgetsLocalizations.delegate.
+  /// GlobalMaterialLocalizations.delegates.
   ///
   /// Additional delegates can be added by appending to this list in
   /// MaterialApp. This list does not have to be used at all if a custom list
@@ -85,9 +84,7 @@ abstract class AppLocalizations {
   static const List<LocalizationsDelegate<dynamic>> localizationsDelegates =
       <LocalizationsDelegate<dynamic>>[
         delegate,
-        GlobalMaterialLocalizations.delegate,
-        GlobalCupertinoLocalizations.delegate,
-        GlobalWidgetsLocalizations.delegate,
+        ...GlobalMaterialLocalizations.delegates,
       ];
 
   /// A list of this localizations delegate's supported locales.
@@ -98,6 +95,108 @@ abstract class AppLocalizations {
   /// In ru, this message translates to:
   /// **'LoreDub'**
   String get appTitle;
+
+  /// No description provided for @translatorTitle.
+  ///
+  /// In ru, this message translates to:
+  /// **'Перевод с английского на русский'**
+  String get translatorTitle;
+
+  /// No description provided for @translatorNote.
+  ///
+  /// In ru, this message translates to:
+  /// **'Выбор переключит озвучку на русский. Marian входит в языковой пакет. GigaChat 3.1 работает через локальную Ollama и самостоятельно выбирает устройство.'**
+  String get translatorNote;
+
+  /// No description provided for @ollamaOffline.
+  ///
+  /// In ru, this message translates to:
+  /// **'Ollama не отвечает. Запустите её или откройте страницу установки. Затем загрузите GigaChat командой ниже.'**
+  String get ollamaOffline;
+
+  /// No description provided for @ollamaMissingModel.
+  ///
+  /// In ru, this message translates to:
+  /// **'Ollama работает. Для загрузки GigaChat 3.1 (6,47 ГБ) выполните команду в терминале.'**
+  String get ollamaMissingModel;
+
+  /// No description provided for @ollamaReady.
+  ///
+  /// In ru, this message translates to:
+  /// **'Ollama доступна. GigaChat 3.1 Q4_K_M установлена.'**
+  String get ollamaReady;
+
+  /// No description provided for @ollamaInstall.
+  ///
+  /// In ru, this message translates to:
+  /// **'Установить Ollama'**
+  String get ollamaInstall;
+
+  /// No description provided for @ollamaRetry.
+  ///
+  /// In ru, this message translates to:
+  /// **'Проверить ещё раз'**
+  String get ollamaRetry;
+
+  /// No description provided for @gigaAmNote.
+  ///
+  /// In ru, this message translates to:
+  /// **'Английская речь → русский перевод. Распознавание CTC INT8 на CPU. При выборе устанавливается эта пара языков.'**
+  String get gigaAmNote;
+
+  /// No description provided for @omniVoiceNote.
+  ///
+  /// In ru, this message translates to:
+  /// **'Русская озвучка персонажей с LoRA. Выбор и обучение в меню карточки персонажа. Веса k2-fsa/OmniVoice распространяются по CC BY-NC для некоммерческого использования.'**
+  String get omniVoiceNote;
+
+  /// No description provided for @adapterNote.
+  ///
+  /// In ru, this message translates to:
+  /// **'Выберите способ озвучки этой карточки. Включится режим «Голос оригинала». OpenVoice распознаёт персонажа в обоих режимах. LoRA использует OmniVoice для синтеза.'**
+  String get adapterNote;
+
+  /// No description provided for @adapterNeedsModel.
+  ///
+  /// In ru, this message translates to:
+  /// **'Скачайте OmniVoice в разделе «Модели» и выберите русский язык озвучки.'**
+  String get adapterNeedsModel;
+
+  /// No description provided for @adapterTrainingNote.
+  ///
+  /// In ru, this message translates to:
+  /// **'Для обучения нужна чистая английская запись с карточки длительностью от 1 до 30 секунд. Введите её точный текст. После 24 шагов обучения новый адаптер заменит прежний. Используйте записи с разрешения владельца голоса.'**
+  String get adapterTrainingNote;
+
+  /// No description provided for @trainAdapter.
+  ///
+  /// In ru, this message translates to:
+  /// **'Обучить LoRA'**
+  String get trainAdapter;
+
+  /// No description provided for @useAdapter.
+  ///
+  /// In ru, this message translates to:
+  /// **'Своя LoRA'**
+  String get useAdapter;
+
+  /// No description provided for @importAdapter.
+  ///
+  /// In ru, this message translates to:
+  /// **'Выбрать .safetensors'**
+  String get importAdapter;
+
+  /// No description provided for @adapterTranscript.
+  ///
+  /// In ru, this message translates to:
+  /// **'Текст записи на английском'**
+  String get adapterTranscript;
+
+  /// No description provided for @optionalModels.
+  ///
+  /// In ru, this message translates to:
+  /// **'ДОПОЛНИТЕЛЬНЫЕ МОДЕЛИ'**
+  String get optionalModels;
 
   /// No description provided for @navGroupDubbing.
   ///
@@ -2022,7 +2121,7 @@ abstract class AppLocalizations {
   /// No description provided for @pythonNote.
   ///
   /// In ru, this message translates to:
-  /// **'Marian и Vosk запускаются выбранным python.exe. Setup включает готовый runtime.'**
+  /// **'Для обработки реплик используется выбранный Python. В установщик входит готовая среда.'**
   String get pythonNote;
 
   /// No description provided for @pythonFieldLabel.
@@ -2034,13 +2133,13 @@ abstract class AppLocalizations {
   /// No description provided for @pythonFieldHelper.
   ///
   /// In ru, this message translates to:
-  /// **'Можно указать полный путь или python.exe из PATH.'**
+  /// **'Укажите путь к интерпретатору или его имя из PATH.'**
   String get pythonFieldHelper;
 
   /// No description provided for @pythonFieldRequired.
   ///
   /// In ru, this message translates to:
-  /// **'Укажите python.exe'**
+  /// **'Укажите интерпретатор Python'**
   String get pythonFieldRequired;
 
   /// No description provided for @pythonSearching.
@@ -2100,7 +2199,7 @@ abstract class AppLocalizations {
   /// No description provided for @modelDirectoryNote.
   ///
   /// In ru, this message translates to:
-  /// **'Whisper, Marian и Vosk хранятся локально.'**
+  /// **'Загруженные модели хранятся на компьютере. Моделями Ollama управляет сама Ollama.'**
   String get modelDirectoryNote;
 
   /// No description provided for @openInExplorer.
@@ -2574,43 +2673,43 @@ abstract class AppLocalizations {
   /// No description provided for @failureWorkerExited.
   ///
   /// In ru, this message translates to:
-  /// **'Marian/Vosk worker завершился с кодом {code}: {detail}'**
+  /// **'Обработчик реплик завершился с кодом {code}: {detail}'**
   String failureWorkerExited(int code, String detail);
 
   /// No description provided for @failureWorkerExitedSilently.
   ///
   /// In ru, this message translates to:
-  /// **'Marian/Vosk worker завершился с кодом {code} без вывода. Проверьте выбранный python.exe: в нём должны быть torch, transformers и ctranslate2.'**
+  /// **'Обработчик реплик завершился с кодом {code} без вывода. Проверьте установку torch, transformers и ctranslate2 в выбранном Python.'**
   String failureWorkerExitedSilently(int code);
 
   /// No description provided for @failureWorkerTimeout.
   ///
   /// In ru, this message translates to:
-  /// **'Marian/Vosk не ответил за 2 минуты. Последний вывод: {detail}'**
+  /// **'Обработчик реплик не ответил за 2 минуты. Последний вывод: {detail}'**
   String failureWorkerTimeout(String detail);
 
   /// No description provided for @failureWorkerTimeoutSilent.
   ///
   /// In ru, this message translates to:
-  /// **'Marian/Vosk не ответил за 2 минуты. Вывода процесса нет.'**
+  /// **'Обработчик реплик не ответил за 2 минуты. Вывода процесса нет.'**
   String get failureWorkerTimeoutSilent;
 
   /// No description provided for @failureWorkerStartTimeout.
   ///
   /// In ru, this message translates to:
-  /// **'Marian/Vosk не запустился за 5 минут. Последний вывод: {detail}'**
+  /// **'Обработчик реплик не запустился за 5 минут. Последний вывод: {detail}'**
   String failureWorkerStartTimeout(String detail);
 
   /// No description provided for @failureWorkerStartTimeoutSilent.
   ///
   /// In ru, this message translates to:
-  /// **'Marian/Vosk не запустился за 5 минут. Вывода процесса нет.'**
+  /// **'Обработчик реплик не запустился за 5 минут. Вывода процесса нет.'**
   String get failureWorkerStartTimeoutSilent;
 
   /// No description provided for @failureWorkerNotRunning.
   ///
   /// In ru, this message translates to:
-  /// **'Marian/Vosk worker не запущен'**
+  /// **'Обработчик реплик не запущен'**
   String get failureWorkerNotRunning;
 
   /// No description provided for @failureAudioNotDecoded.
@@ -2622,7 +2721,7 @@ abstract class AppLocalizations {
   /// No description provided for @failureWorkerFailed.
   ///
   /// In ru, this message translates to:
-  /// **'Marian/Vosk: {detail}'**
+  /// **'Не удалось обработать реплику. {detail}'**
   String failureWorkerFailed(String detail);
 
   /// No description provided for @failurePipelineStopped.

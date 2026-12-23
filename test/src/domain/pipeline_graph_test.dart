@@ -77,7 +77,9 @@ void main() {
         isTrue,
         reason: 'the sound is recognized before it is translated',
       );
-      expect(graph.nodes.any((node) => node.unrouted), isFalse);
+      expect(graph.nodes.where((node) => node.unrouted).map((node) => node.id), [
+        PipelineNodeIds.gigaChat,
+      ]);
     });
   });
 
@@ -923,6 +925,29 @@ void main() {
       expect(PipelineLayout.fromJson(const <String, Object?>{}).characters, isEmpty);
     });
 
+    test('неверный тип поля не мешает загрузить остальные части схемы', () {
+      final scheme = SavedPipeline.fromJson(const {
+        'id': 'damaged',
+        'name': 7,
+        'captureRouted': 'yes',
+        'readers': {'smith': 'guard', 'guard': 1},
+        'layout': {
+          'cast': ['guard', 'smith'],
+          'nodes': {'mix': 'unknown'},
+          'silent': true,
+          'glossaries': <String, Object?>{},
+        },
+      })!;
+      expect(scheme.name, isEmpty);
+      expect(scheme.captureRouted, isTrue);
+      expect(scheme.readers, {'smith': 'guard', 'guard': null});
+      expect(scheme.layout.characters, ['guard', 'smith']);
+      expect(scheme.layout.silent, isEmpty);
+      expect(scheme.layout.glossaries, isEmpty);
+      expect(scheme.layout.positions, PipelineLayout.standardPositions);
+      expect(SavedPipeline.fromJson(const {'id': 's', 'readers': 1})!.readers, isEmpty);
+    });
+
     test('forgets a card together with where it was put', () {
       final layout = PipelineLayout.drawing(
         ['guard', 'smith'],
@@ -1059,7 +1084,9 @@ void main() {
       final graph = drawn(chain);
 
       expect(lineOf(graph), [recognition, first, second, translation, third, voice]);
-      expect(graph.nodes.where((node) => node.unrouted), isEmpty);
+      expect(graph.nodes.where((node) => node.unrouted).map((node) => node.id), [
+        PipelineNodeIds.gigaChat,
+      ]);
     });
 
     test('leaves a pack out of the line faded, and the line running past it', () {

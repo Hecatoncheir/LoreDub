@@ -11,7 +11,7 @@ enum RecordAction { start, stop }
 /// Several of them go on side by side -- a clip plays while another card
 /// records, files are measured while a sample is spoken -- which is why they
 /// are not one state of the screen; but each holds one card at a time.
-enum CardActivity { recording, playing, previewing, building }
+enum CardActivity { recording, playing, previewing, building, training }
 
 /// What the characters screen is doing with the engine: the session a voice
 /// is recorded through, the take, a card measured from files, and what is
@@ -23,6 +23,7 @@ class VoiceCaptureState extends Equatable {
     this.heardSeconds = 0,
     this.clips = const {},
     this.previewReady = false,
+    this.adapterProgress = '',
     this.built,
   });
 
@@ -52,6 +53,7 @@ class VoiceCaptureState extends Equatable {
 
   /// Whether the speech model is loaded and a sample costs no waiting.
   final bool previewReady;
+  final String adapterProgress;
 
   /// The card [activity] is under way on, if it is.
   String? cardDoing(CardActivity activity) => busy[activity];
@@ -73,6 +75,8 @@ class VoiceCaptureState extends Equatable {
   /// Whether a card is being measured from files right now.
   bool get building => busy.containsKey(CardActivity.building);
 
+  bool get training => busy.containsKey(CardActivity.training);
+
   /// Whether [id] has a clip of its own to play.
   bool canPlay(String id) => clips.contains(id);
 
@@ -89,7 +93,7 @@ class VoiceCaptureState extends Equatable {
   /// session ([dubbing]) as well as for this screen's own sessions, and it
   /// needs the voice package ([speechInstalled]).
   bool canPreview({required bool dubbing, required bool speechInstalled}) =>
-      speechInstalled && !dubbing && !sounding && !running && !building;
+      speechInstalled && !dubbing && !sounding && !running && !building && !training;
 
   /// What the record button on [id] does now, or null when it does nothing:
   /// only a running session records, and only one card at a time.
@@ -103,7 +107,7 @@ class VoiceCaptureState extends Equatable {
   /// sample, it brings up a worker of its own; it needs the converter
   /// ([converterInstalled]) to measure with.
   bool takesFiles({required bool dubbing, required bool converterInstalled}) =>
-      converterInstalled && !dubbing && !building && !recording;
+      converterInstalled && !dubbing && !building && !recording && !training;
 
   VoiceCaptureState copyWith({
     PipelineStatus? status,
@@ -113,6 +117,7 @@ class VoiceCaptureState extends Equatable {
     ({String id, BuiltVoice voice})? built,
     bool clearBuilt = false,
     bool? previewReady,
+    String? adapterProgress,
   }) => VoiceCaptureState(
     status: status ?? this.status,
     busy: busy ?? this.busy,
@@ -120,8 +125,17 @@ class VoiceCaptureState extends Equatable {
     clips: clips ?? this.clips,
     built: clearBuilt ? null : built ?? this.built,
     previewReady: previewReady ?? this.previewReady,
+    adapterProgress: adapterProgress ?? this.adapterProgress,
   );
 
   @override
-  List<Object?> get props => [status, busy, heardSeconds, clips, built, previewReady];
+  List<Object?> get props => [
+    status,
+    busy,
+    heardSeconds,
+    clips,
+    built,
+    previewReady,
+    adapterProgress,
+  ];
 }

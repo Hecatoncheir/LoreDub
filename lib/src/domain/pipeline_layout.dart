@@ -122,6 +122,7 @@ class PipelineLayout {
     PipelineNodeIds.source: GraphPoint(40, 220),
     PipelineNodeIds.recognition: GraphPoint(325, 220),
     PipelineNodeIds.translation: GraphPoint(610, 220),
+    PipelineNodeIds.gigaChat: GraphPoint(610, 370),
     PipelineNodeIds.voice: GraphPoint(895, 220),
     PipelineNodeIds.mix: GraphPoint(1180, 220),
     PipelineNodeIds.output: GraphPoint(1465, 220),
@@ -135,11 +136,12 @@ class PipelineLayout {
   static const screenPositions = {
     PipelineNodeIds.screen: GraphPoint(40, 220),
     PipelineNodeIds.translation: GraphPoint(325, 220),
+    PipelineNodeIds.gigaChat: GraphPoint(325, 370),
     PipelineNodeIds.voice: GraphPoint(610, 220),
     PipelineNodeIds.mix: GraphPoint(895, 220),
     PipelineNodeIds.output: GraphPoint(1180, 220),
-    PipelineNodeIds.source: GraphPoint(40, 440),
-    PipelineNodeIds.detection: GraphPoint(325, 440),
+    PipelineNodeIds.source: GraphPoint(40, 555),
+    PipelineNodeIds.detection: GraphPoint(325, 555),
   };
 
   /// Where the first character node is put, and how the rest follow: in a
@@ -377,25 +379,13 @@ class PipelineLayout {
   /// scheme does not draw reads the way it always did. A pack drawn nowhere
   /// any more applies whole again for the same reason.
   PipelineLayout withoutNode(String nodeId) {
-    final left = [
-      for (final placement in cast)
-        if (placement.nodeId != nodeId) placement,
-    ];
-    final drawn = {for (final placement in left) placement.characterId};
+    final left = cast.where((card) => card.nodeId != nodeId).toList();
+    final drawn = left.map((card) => card.characterId).toSet();
     return copyWith(
       cast: left,
-      glossaries: [
-        for (final placement in glossaries)
-          if (placement.nodeId != nodeId) placement,
-      ],
-      positions: {
-        for (final entry in positions.entries)
-          if (entry.key != nodeId) entry.key: entry.value,
-      },
-      silent: {
-        for (final id in silent)
-          if (drawn.contains(id)) id,
-      },
+      glossaries: glossaries.where((pack) => pack.nodeId != nodeId).toList(),
+      positions: Map.of(positions)..remove(nodeId),
+      silent: silent.intersection(drawn),
     );
   }
 
@@ -432,33 +422,27 @@ class PipelineLayout {
   /// it.
   static PipelineLayout fromJson(Object? json, {PipelineScheme scheme = PipelineScheme.live}) {
     if (json is! Map<String, Object?>) return standardOf(scheme);
-    final nodes = json['nodes'];
-    final positions = <String, GraphPoint>{};
-    if (nodes is Map<String, Object?>) {
-      for (final entry in nodes.entries) {
-        if (GraphPoint.fromJson(entry.value) case final point?) positions[entry.key] = point;
-      }
-    }
-    // Version 1 listed the cards by id under `characters`, each drawn once.
-    final cast = json['cast'] ?? json['characters'];
+    final positions = _positionsFrom(json['nodes']);
+    // До версии 2 в файле хранились только идентификаторы персонажей.
+    final cast = _items(json['cast'] ?? json['characters']);
     return PipelineLayout(
       positions: positions.isEmpty ? positionsOf(scheme) : positions,
-      cast: [
-        for (final value in cast as List<Object?>? ?? const []) ?CastPlacement.fromJson(value),
-      ],
+      cast: [for (final value in cast) ?CastPlacement.fromJson(value)],
       view: GraphView.fromJson(json['view']),
-      // Version 2 and before had one switch for the whole cast, which lived
-      // in the settings rather than here: a file from then names nobody.
-      silent: {
-        for (final value in json['silent'] as List<Object?>? ?? const [])
-          if (value is String) value,
-      },
-      // Version 3 and before drew no glossary: a file from then draws none.
+      silent: _items(json['silent']).whereType<String>().toSet(),
       glossaries: [
-        for (final value in json['glossaries'] as List<Object?>? ?? const [])
-          ?GlossaryPlacement.fromJson(value),
+        for (final value in _items(json['glossaries'])) ?GlossaryPlacement.fromJson(value),
       ],
     );
+  }
+
+  static List<Object?> _items(Object? value) => value is List<Object?> ? value : const [];
+
+  static Map<String, GraphPoint> _positionsFrom(Object? nodes) {
+    if (nodes is! Map<String, Object?>) return {};
+    return {
+      for (final entry in nodes.entries) entry.key: ?GraphPoint.fromJson(entry.value),
+    };
   }
 }
 

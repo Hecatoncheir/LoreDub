@@ -2,8 +2,8 @@
 // SPDX-License-Identifier: MIT
 
 import 'package:flutter/gestures.dart' show DragStartBehavior;
-import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../domain/ocr_region.dart';
 import '../../domain/monitor_layout.dart';
@@ -107,14 +107,18 @@ class _OcrRegionPickerState extends State<OcrRegionPicker> {
     if (near(frame.topRight)) return _Grip.topRight;
     if (near(frame.bottomRight)) return _Grip.bottomRight;
     if (near(frame.bottomLeft)) return _Grip.bottomLeft;
-    final withinX = position.dx >= frame.left && position.dx <= frame.right;
-    final withinY = position.dy >= frame.top && position.dy <= frame.bottom;
-    if (withinX && (position.dy - frame.top).abs() <= _gripReach) return _Grip.top;
-    if (withinX && (position.dy - frame.bottom).abs() <= _gripReach) return _Grip.bottom;
-    if (withinY && (position.dx - frame.left).abs() <= _gripReach) return _Grip.left;
-    if (withinY && (position.dx - frame.right).abs() <= _gripReach) return _Grip.right;
-    if (frame.contains(position)) return _Grip.move;
-    return _Grip.draw;
+    return _edgeAt(position, frame);
+  }
+
+  static _Grip _edgeAt(Offset position, Rect frame) {
+    final Offset(:dx, :dy) = position;
+    final withinX = dx >= frame.left && dx <= frame.right;
+    final withinY = dy >= frame.top && dy <= frame.bottom;
+    if (withinX && (dy - frame.top).abs() <= _gripReach) return _Grip.top;
+    if (withinX && (dy - frame.bottom).abs() <= _gripReach) return _Grip.bottom;
+    if (withinY && (dx - frame.left).abs() <= _gripReach) return _Grip.left;
+    if (withinY && (dx - frame.right).abs() <= _gripReach) return _Grip.right;
+    return frame.contains(position) ? _Grip.move : _Grip.draw;
   }
 
   void _onPanStart(DragStartDetails details, Size size) {
@@ -127,18 +131,17 @@ class _OcrRegionPickerState extends State<OcrRegionPicker> {
   void _onPanUpdate(DragUpdateDetails details, Size size) {
     final point = _fraction(details.localPosition, size);
     final start = _dragStartRegion;
-    setState(() {
-      _draft = switch (_grip) {
-        _Grip.draw => OcrRegion.fromCorners(_dragOrigin.dx, _dragOrigin.dy, point.dx, point.dy),
-        _Grip.move => start.translated(point.dx - _dragOrigin.dx, point.dy - _dragOrigin.dy),
-        final grip => start.withEdges(
-          left: grip.movesLeft ? point.dx : null,
-          right: grip.movesRight ? point.dx : null,
-          top: grip.movesTop ? point.dy : null,
-          bottom: grip.movesBottom ? point.dy : null,
-        ),
-      };
-    });
+    final draft = switch (_grip) {
+      _Grip.draw => OcrRegion.fromCorners(_dragOrigin.dx, _dragOrigin.dy, point.dx, point.dy),
+      _Grip.move => start.translated(point.dx - _dragOrigin.dx, point.dy - _dragOrigin.dy),
+      final grip => start.withEdges(
+        left: grip.movesLeft ? point.dx : null,
+        right: grip.movesRight ? point.dx : null,
+        top: grip.movesTop ? point.dy : null,
+        bottom: grip.movesBottom ? point.dy : null,
+      ),
+    };
+    setState(() => _draft = draft);
   }
 
   void _onPanEnd() {

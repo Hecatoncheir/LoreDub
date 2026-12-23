@@ -6,10 +6,13 @@ import 'dart:convert';
 import 'app_settings_json.dart';
 import 'compute_device.dart';
 import 'hotkey.dart';
+import 'model_package.dart';
 
 export 'hotkey.dart';
 import 'ocr_region.dart';
 import 'spoken_language.dart';
+
+enum Translator { marian, gigaChat }
 
 enum AudioCaptureSource { process, system }
 
@@ -38,6 +41,7 @@ class AppSettings {
   const AppSettings({
     this.captureRouted = true,
     this.targetLanguage = 'ru',
+    this.translator = Translator.marian,
     this.originalVolume = 0.18,
     this.duckWhileSpeaking = true,
     this.showFrameOverlay = false,
@@ -85,6 +89,10 @@ class AppSettings {
   /// The language the dubbing speaks: a voice and, unless it is English, a
   /// translator (`dubbingLanguages`).
   final String targetLanguage;
+  final Translator translator;
+
+  bool gigaChatFor(String language) => language == 'ru' && translator == Translator.gigaChat;
+  bool get usesGigaChat => gigaChatFor(targetLanguage);
   final double originalVolume;
 
   /// Whether the game is turned down only while the translation speaks,
@@ -217,6 +225,17 @@ class AppSettings {
   /// the one the catalogue lists first, which is the smallest.
   final String whisperModel;
 
+  bool get usesGigaAm => whisperModel == gigaAmModelId;
+
+  AppSettings withRecognitionModel(String id) {
+    if (id != gigaAmModelId) return copyWith(whisperModel: id);
+    return withTargetLanguage('ru').copyWith(
+      whisperModel: id,
+      detectSourceLanguage: false,
+      sourceLanguage: 'en',
+    );
+  }
+
   /// Whether the voice follows the original speaker, phrase by phrase, from
   /// the pitch of the captured audio.
   final bool automaticVoice;
@@ -336,13 +355,14 @@ class AppSettings {
   /// [dubbing], voiced as it is, or English, which the translator turns
   /// into it.
   AppSettings withScreenLanguages({required String text, required String dubbing}) =>
-      copyWith(screenLanguage: text, targetLanguage: dubbing);
+      withTargetLanguage(dubbing).copyWith(screenLanguage: text);
 
   /// [language] as the dubbing language, wherever it is chosen. Text on the
   /// screen in the old one is read as English from now on: nothing
   /// translates out of it, and its voice is no longer the one loaded.
   AppSettings withTargetLanguage(String language) => copyWith(
     targetLanguage: language,
+    whisperModel: usesGigaAm && language != 'ru' ? '' : whisperModel,
     screenLanguage: screenLanguage == language ? language : fallbackSpokenLanguage,
   );
 
@@ -380,6 +400,7 @@ class AppSettings {
   AppSettings copyWith({
     bool? captureRouted,
     String? targetLanguage,
+    Translator? translator,
     double? originalVolume,
     bool? duckWhileSpeaking,
     bool? showFrameOverlay,
@@ -411,6 +432,7 @@ class AppSettings {
   }) => AppSettings(
     captureRouted: captureRouted ?? this.captureRouted,
     targetLanguage: targetLanguage ?? this.targetLanguage,
+    translator: translator ?? this.translator,
     originalVolume: originalVolume ?? this.originalVolume,
     duckWhileSpeaking: duckWhileSpeaking ?? this.duckWhileSpeaking,
     showFrameOverlay: showFrameOverlay ?? this.showFrameOverlay,

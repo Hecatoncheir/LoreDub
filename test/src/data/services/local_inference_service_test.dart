@@ -29,6 +29,10 @@ void main() {
       scripts,
       containsAll([
         'inference_worker.py',
+        'giga_chat.py',
+        'gigaam.py',
+        'omni_client.py',
+        'omni_voice.py',
         'dubbing_text.py',
         'protocol.py',
         'audio.py',
@@ -431,6 +435,27 @@ void main() {
       worker.say({'id': worker.lastRequestId, ...reply});
       return asking;
     }
+
+    test('GigaAM передаёт распознанный текст и исходную запись переводчику', () async {
+      final result = service.processSegment(wavePath: 'en.wav', whisperModel: null, threads: 2);
+      await settle();
+      expect(worker.requests.single['recognize'], 'en.wav');
+      worker.say({'id': worker.lastRequestId, 'text': 'Open the door.'});
+      await settle();
+      expect(worker.requests.last['text'], 'Open the door.');
+      expect(worker.requests.last['wave'], 'en.wav');
+      worker.say({'id': worker.lastRequestId, 'translated': 'Открой дверь.', 'wave': 'ru.wav'});
+      expect((await result)!.wavePath, 'ru.wav');
+      expect(whisperAsked, isEmpty);
+    });
+
+    test('GigaAM пропускает тишину', () async {
+      final result = await answered(
+        () => service.processSegment(wavePath: 'quiet.wav', whisperModel: null, threads: 2),
+        {'text': ''},
+      );
+      expect(result, isNull);
+    });
 
     test('measures a voice for a card', () async {
       final heard = await answered(

@@ -1,0 +1,32 @@
+name: Linux x64
+
+on:
+  push:
+    branches: ["**"]
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+
+concurrency:
+  group: linux-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/build-linux
+      - uses: actions/upload-artifact@v7
+        if: github.event_name == 'workflow_dispatch' || github.ref == 'refs/heads/main'
+        with:
+          name: LoreDub-linux-x64
+          path: |
+            dist/*.run
+            dist/*.run.sha256
+          compression-level: 0
+          retention-days: 3
+          if-no-files-found: error

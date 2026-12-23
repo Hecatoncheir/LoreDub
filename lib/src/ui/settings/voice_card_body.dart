@@ -1,8 +1,8 @@
 // Copyright (c) 2026 LoreDub contributors.
 // SPDX-License-Identifier: MIT
 
-import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../../l10n/app_localizations.dart';
 import '../../domain/app_settings.dart';
@@ -44,13 +44,15 @@ class VoiceCardBody extends StatelessWidget {
     };
   }
 
+  bool get _showVoiceChoice => selection.picksVoiceByHand && selection.availableVoices.isNotEmpty;
+
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final note = Theme.of(context).textTheme.labelSmall;
     final settings = selection.settings;
     final mode = selection.voiceMode;
-    final converterInstalled = selection.voiceConverter?.installed ?? false;
+    final converterInstalled = selection.measuresVoices;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -89,7 +91,7 @@ class VoiceCardBody extends StatelessWidget {
           const SizedBox(height: 10),
           Text(l10n.voiceUnavailable, style: note),
         ],
-        if (selection.picksVoiceByHand && selection.availableVoices.isNotEmpty) ...[
+        if (_showVoiceChoice) ...[
           const SizedBox(height: 14),
           VoiceChoiceField(selection: selection),
         ],

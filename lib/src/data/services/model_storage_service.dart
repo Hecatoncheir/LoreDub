@@ -43,11 +43,11 @@ class ModelStorageService {
 
   Future<void> openRootDirectory() async {
     final root = await rootDirectory();
-    if (!Platform.isWindows) {
+    if (!Platform.isWindows && !Platform.isLinux) {
       throw const LoreDubFailure(FailureCode.explorerUnsupported);
     }
     await Process.start(
-      'explorer.exe',
+      Platform.isLinux ? 'xdg-open' : 'explorer.exe',
       [root.path],
       mode: ProcessStartMode.detached,
     );

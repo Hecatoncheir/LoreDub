@@ -12,7 +12,8 @@
 
 <p align="center">
   <a href="https://github.com/Hecatoncheir/LoreDub/actions/workflows/windows.yml"><img src="https://github.com/Hecatoncheir/LoreDub/actions/workflows/windows.yml/badge.svg" alt="Сборка Windows"></a>
-  <a href="https://github.com/Hecatoncheir/LoreDub/actions/workflows/release.yml"><img src="https://github.com/Hecatoncheir/LoreDub/actions/workflows/release.yml/badge.svg" alt="Релиз Windows"></a>
+  <a href="https://github.com/Hecatoncheir/LoreDub/actions/workflows/linux.yml"><img src="https://github.com/Hecatoncheir/LoreDub/actions/workflows/linux.yml/badge.svg" alt="Сборка Linux"></a>
+  <a href="https://github.com/Hecatoncheir/LoreDub/actions/workflows/release.yml"><img src="https://github.com/Hecatoncheir/LoreDub/actions/workflows/release.yml/badge.svg" alt="Релиз"></a>
   <a href="LICENSE"><img src="https://img.shields.io/github/license/Hecatoncheir/LoreDub" alt="Лицензия MIT"></a>
 </p>
 
@@ -54,6 +55,17 @@ LoreDub слушает звук выбранной игры, распознаё�
 - **Бесплатно, открытый код, MIT.** Ни рекламы, ни телеметрии, ни подписки.
 
 ## Быстрый старт
+
+**Для Linux x64** скачайте `LoreDub-<версия>-linux-x64.run` и запустите
+`bash LoreDub-<версия>-linux-x64.run` от своего пользователя.
+[Установка, сборка и ограничения Linux](docs/linux.md).
+
+Для перевода **с английского на русский** можно выбрать **GigaAM-v4** на экране
+«Модели», а на схеме соединить распознавание с **Marian** или **GigaChat 3.1**.
+В меню карточки персонажа пункт **OpenVoice / LoRA** позволяет обучить и выбрать
+адаптер OmniVoice. [Настройка моделей и Ollama](docs/linux.md#модели).
+
+### Установка в Windows
 
 **1. Скачайте и установите.**
 [Последний релиз](https://github.com/Hecatoncheir/LoreDub/releases/latest) —
@@ -98,7 +110,7 @@ LoreDub слушает звук выбранной игры, распознаё�
   если персонажи говорят без пауз, озвучка постепенно отстаёт от картинки.
 - **Первый запуск долгий** — минута-две на загрузку моделей в память.
 
-## Требования
+## Требования для Windows
 
 - **Windows 10 сборки 20348 или новее, либо Windows 11** — этого требует API
   захвата звука отдельного процесса.
@@ -1207,7 +1219,7 @@ SHA-256, если GitHub её публикует. Когда он скачан, 
 
 ## Разработка под Windows
 
-Установите Flutter stable, Visual Studio 2022 с компонентом **Разработка
+Установите Flutter 3.50.4 stable, Visual Studio 2022 с компонентом **Разработка
 классических приложений на C++** и Inno Setup 6. Затем выполните:
 
 ```powershell

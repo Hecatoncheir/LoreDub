@@ -78,8 +78,8 @@ class _Reading {
 
   String title() => switch (node.kind) {
     PipelineNodeKind.source => l10n.pipelineNodeSource,
-    PipelineNodeKind.recognition => l10n.pipelineNodeRecognition,
-    PipelineNodeKind.translation => l10n.pipelineNodeTranslation,
+    PipelineNodeKind.recognition => _settings.usesGigaAm ? 'GigaAM' : l10n.pipelineNodeRecognition,
+    PipelineNodeKind.translation => node.id == PipelineNodeIds.gigaChat ? 'GigaChat 3.1' : 'Marian',
     PipelineNodeKind.voice => l10n.pipelineNodeVoice,
     PipelineNodeKind.mix => l10n.pipelineNodeMix,
     PipelineNodeKind.output => l10n.pipelineNodeOutput,
@@ -141,6 +141,7 @@ class _Reading {
   /// the dubbing language -- stands the stage aside: the line is read as it
   /// arrived.
   String _translation() {
+    if (node.id == PipelineNodeIds.gigaChat) return 'EN → RU';
     if (!_translates) return l10n.pipelineNoTranslation;
     return '${spokenLanguageName(l10n, fallbackSpokenLanguage)}'
         ' → ${spokenLanguageName(l10n, _settings.targetLanguage)}';
@@ -179,8 +180,10 @@ class _Reading {
   /// Where the node runs, or what it runs as, in capitals.
   String note() => switch (node.kind) {
     PipelineNodeKind.source => _sourceNote(),
-    PipelineNodeKind.recognition => _device(ComputeStage.recognition),
-    PipelineNodeKind.translation => _device(ComputeStage.translation),
+    PipelineNodeKind.recognition =>
+      _settings.usesGigaAm ? 'CPU' : _device(ComputeStage.recognition),
+    PipelineNodeKind.translation =>
+      node.id == PipelineNodeIds.gigaChat ? 'OLLAMA' : _device(ComputeStage.translation),
     PipelineNodeKind.voice => _voiceNote(),
     PipelineNodeKind.mix =>
       _settings.overlapVoices && !_onScreen

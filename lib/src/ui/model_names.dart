@@ -10,6 +10,8 @@ import 'language_names.dart';
 /// Names the packages for the reader. The catalogue holds identifiers, sizes
 /// and URLs; what to call a package belongs to the translations.
 String modelTitle(AppLocalizations l10n, ModelPackage model) => switch (model.kind) {
+  ModelKind.characterVoice => 'OmniVoice',
+  ModelKind.recognition when model.isGigaAm => 'GigaAM-v4',
   ModelKind.recognition => l10n.modelWhisperTitle(model.version ?? ''),
   ModelKind.translation => l10n.modelTranslationTitle(
     spokenLanguageName(l10n, model.language!),
@@ -41,6 +43,8 @@ String? recognitionQualityName(AppLocalizations l10n, RecognitionQuality? qualit
     };
 
 String modelDescription(AppLocalizations l10n, ModelPackage model) => switch (model.kind) {
+  ModelKind.characterVoice => l10n.omniVoiceNote,
+  ModelKind.recognition when model.isGigaAm => l10n.gigaAmNote,
   ModelKind.recognition =>
     model.translatesSpeech
         ? l10n.modelWhisperNote

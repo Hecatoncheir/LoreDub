@@ -10,7 +10,19 @@ import 'spoken_language.dart';
 /// The models a worker loads, by what each is for. A session loads only the
 /// ones it names.
 class ModelPaths {
-  const ModelPaths({this.whisper, this.translation, this.speech, this.converter});
+  const ModelPaths({
+    this.whisper,
+    this.gigaAm,
+    this.gigaChat = false,
+    this.omniVoice,
+    this.translation,
+    this.speech,
+    this.converter,
+  });
+
+  final String? gigaAm;
+  final bool gigaChat;
+  final String? omniVoice;
 
   /// The recognition model's file.
   final String? whisper;

@@ -1,7 +1,7 @@
 // Copyright (c) 2026 LoreDub contributors.
 // SPDX-License-Identifier: MIT
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// A name edited where it stands and written back only when the player is
 /// done with it -- editing completed, or the pointer gone elsewhere -- rather

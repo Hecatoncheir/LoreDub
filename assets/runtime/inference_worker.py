@@ -33,6 +33,7 @@ from dubbing_text import (
     readable,
     sentences,
 )
+from giga_chat import GigaChat
 from protocol import (
     claim_protocol,
     reply,
@@ -59,7 +60,11 @@ from voices import (
 def parse_arguments(argv=None):
     parser = argparse.ArgumentParser()
     # Not needed by --embed-only, which loads the converter and nothing else.
-    parser.add_argument("--translation-model", default="")
+    parser.add_argument("--gigaam-model", default="")
+    parser.add_argument("--omni-model", default="")
+    translators = parser.add_mutually_exclusive_group()
+    translators.add_argument("--translation-model", default="")
+    translators.add_argument("--ollama-model", default="")
     parser.add_argument("--tts-model", default="")
     # Answer fingerprint requests and nothing else: the characters screen
     # records a voice without waiting a minute for Marian and the voice.
@@ -127,61 +132,59 @@ class Models:
 
         self.torch = torch
         torch.set_num_threads(max(1, args.threads))
-        # A CUDA build that cannot see the card is a working CPU build.
-        # Falling back beats refusing to start over a driver the user cannot
-        # fix here.
-        device = torch.device("cuda" if args.device == "cuda" and torch.cuda.is_available() else "cpu")
-        # Translation has its own library now, so it has its own answer to
-        # where it runs: it starts where torch did and drops to the processor
-        # on its own if the card is not there for it.
-        self.translation_device = device.type
+        self.recognizer = self._recognizer(args)
+        self.translation_device = self._device(args.device).type
         self.tokenizer = None
         self.translator = None
         self.tts = None
         self.speech_device = None
         self.voices = []
         self.speaker = args.speaker
-        # Recording a character's voice needs the converter alone; loading
-        # the translator and the speech model for it would cost the minute
-        # this screen is meant to avoid.
-        if not args.embed_only:
-            # A voice preview has nothing to translate: it speaks a line the
-            # application already wrote, so the translator is left out and the
-            # screen waits seconds instead of a minute. Dubbing into English
-            # leaves it out for the other reason -- whisper was asked for
-            # English and handed it over, so no model is named and none is
-            # loaded.
-            if not args.speech_only and args.translation_model:
-                self._load_translator(args)
-            report_progress(0.90, "speech")
-            # torch is imported already, so onnxruntime-gpu finds the CUDA and
-            # cuDNN libraries it brought. Without the card -- or with the
-            # processor's build of onnxruntime, which is all a machine without
-            # the CUDA runtime has -- the voice falls back to the processor,
-            # and the ready line says where it really is.
-            self.tts = load_voice(args.tts_model, threads=args.threads, device=args.speech_device)
-            self.speech_device = torch.device(self.tts.device)
-            # An unknown name falls back to the package's first voice rather
-            # than turning the whole session into a runtime error.
-            self.voices = list(self.tts.speakers)
-            if args.speaker not in self.voices and self.voices:
-                self.speaker = self.voices[0]
-        # The voice picked below stays the base: the converter only moves the
-        # original speaker's timbre onto it.
         self.converter = None
         self.bank = None
-        if args.voice_converter:
-            report_progress(0.95, "converter")
-            from tone_converter import ToneConverter
 
-            # The same fallback as the translator's: a card torch cannot see
-            # leaves the converter on the CPU rather than the pipeline stopped.
-            converter_device = torch.device(
-                "cuda" if args.converter_device == "cuda" and torch.cuda.is_available() else "cpu"
-            )
-            self.converter = ToneConverter(args.voice_converter, converter_device)
-            if args.voice_bank:
-                self.bank = VoiceBank(args.voice_bank)
+        # Записи персонажа нужен только конвертер, а пробной реплике не нужен перевод.
+        if not args.embed_only:
+            if not args.speech_only:
+                self._prepare_translation(args)
+            self._load_speech(args)
+        if args.voice_converter:
+            self._load_converter(args)
+
+    @staticmethod
+    def _recognizer(args):
+        if not args.gigaam_model:
+            return None
+        from gigaam import GigaAM
+
+        return GigaAM(args.gigaam_model, args.threads)
+
+    def _device(self, requested):
+        cuda = requested == "cuda" and self.torch.cuda.is_available()
+        return self.torch.device("cuda" if cuda else "cpu")
+
+    def _load_speech(self, args):
+        report_progress(0.90, "speech")
+        self.tts = load_voice(args.tts_model, threads=args.threads, device=args.speech_device)
+        self.speech_device = self.torch.device(self.tts.device)
+        self.voices = list(self.tts.speakers)
+        if self.voices and self.speaker not in self.voices:
+            self.speaker = self.voices[0]
+
+    def _load_converter(self, args):
+        report_progress(0.95, "converter")
+        from tone_converter import ToneConverter
+
+        self.converter = ToneConverter(args.voice_converter, self._device(args.converter_device))
+        if args.voice_bank:
+            self.bank = VoiceBank(args.voice_bank)
+
+    def _prepare_translation(self, args):
+        if args.ollama_model:
+            report_progress(0.80, "translator")
+            self.translator = GigaChat(args.ollama_model)
+        elif args.translation_model:
+            self._load_translator(args)
 
     def _load_translator(self, args):
         report_progress(0.35, "transformers")
@@ -216,7 +219,8 @@ class Models:
         """The handshake. The device is reported back rather than assumed: a
         CUDA build that fell back to the CPU must not leave the interface
         claiming the GPU is in use."""
-        ready = {"type": "ready", "device": self.translation_device}
+        device = "ollama" if isinstance(self.translator, GigaChat) else self.translation_device
+        ready = {"type": "ready", "device": device}
         if self.speech_device is not None:
             ready["speechDevice"] = self.speech_device.type
         if self.converter is not None:
@@ -258,6 +262,8 @@ class Translation:
 
     def _sentences(self, pieces):
         """Every one of [pieces] translated, in a single pass of the model."""
+        if isinstance(self._translator, GigaChat):
+            return [self._translator.translate(piece) for piece in pieces]
         asked = []
         for piece in pieces:
             prompt = f"{self._prefix} {piece}".strip() if self._prefix else piece
@@ -434,33 +440,35 @@ class Casting:
         """
         if not self._following:
             return self.speaker
-        if kind == "character" and index is not None:
-            chosen = voice_for_character(
+        chosen = self._saved_voice(kind, index)
+        if chosen is None and heard.gender is not None:
+            chosen = self._choose_voice(heard.gender, kind, index)
+        if chosen is not None:
+            self._current_voice = chosen
+        return self._current_voice
+
+    def _saved_voice(self, kind, index):
+        if index is None:
+            return None
+        if kind == "character":
+            return voice_for_character(
                 self.cast.voice_of(index), self.cast.gender_of(index), index, self.by_gender
             )
-            if chosen is not None:
-                self._current_voice = chosen
-                return chosen
-        if kind == "voice" and index is not None:
+        if kind == "voice":
             kept = self.speakers.voice_of(index)
-            # A bank filled for another language package names voices this
-            # one does not ship.
+            # В банке другой языковой модели могут быть недоступные голоса.
             if kept in self.by_gender["male"] or kept in self.by_gender["female"]:
-                self._current_voice = kept
                 return kept
-        gender = heard.gender
-        if gender is None:
-            return self._current_voice
+        return None
+
+    def _choose_voice(self, gender, kind, index):
         candidates = self.by_gender[gender]
         if index is None or kind != "voice":
-            # Keep the configured voice when it already matches the gender.
-            self._current_voice = self.speaker if self.speaker in candidates else candidates[0]
-            return self._current_voice
-        # A voice of their own: two men in a scene are read by different
-        # voices, and the list wraps once the cast outgrows it.
-        self._current_voice = candidates[self.speakers.spoken_by(gender) % len(candidates)]
-        self.speakers.remember(index, gender, self._current_voice)
-        return self._current_voice
+            return self.speaker if self.speaker in candidates else candidates[0]
+        # Распределяем голоса по кругу и закрепляем выбор за говорящим.
+        chosen = candidates[self.speakers.spoken_by(gender) % len(candidates)]
+        self.speakers.remember(index, gender, chosen)
+        return chosen
 
     def timbre_for(self, fingerprint, kind, index):
         """The timbre to re-voice a line in: the character's kept one, or the
@@ -497,6 +505,7 @@ class Session:
     def __init__(self, args):
         self.args = args
         self.models = Models(args)
+        self.omni = None
         self.glossary = Glossary(args.glossary)
         self.translation = Translation(self.models, args.translation_prefix, self.glossary)
         self.casting = Casting(args, self.models)
@@ -599,9 +608,13 @@ class Session:
             timbre = torch.from_numpy(np.asarray(vector, dtype=np.float32)).reshape(1, -1, 1)
             timbre = timbre.to(device=self.models.converter.device, dtype=torch.float32)
         output = self.speak(
-            str(sample.get("text", "")).strip(), chosen, timbre, request, f"preview-{request_id}.wav"
+            str(sample.get("text", "")).strip(), chosen, timbre, request, f"preview-{request_id}.wav",
+            sample.get("adapter"),
         )
         return {"id": request_id, "wave": str(output), "voice": chosen}
+
+    def recognize(self, request_id, path, _):
+        return {"id": request_id, "text": self.models.recognizer.recognize(path)}
 
     def diarize(self, request_id, listening, _):
         """Where does the voice change? Asked before recognition, so each
@@ -641,7 +654,12 @@ class Session:
         kind, index = casting.read_as(heard_kind, heard_index)
         chosen = casting.voice_for(heard, kind, index)
         timbre = casting.timbre_for(fingerprint, kind, index) if self.args.revoice else None
-        output = self.speak(translated, chosen, timbre, request, f"speech-{request_id}.wav")
+        adapter = self._character_adapter(kind, index)
+        output = self.speak(
+            translated, chosen, timbre, request, f"speech-{request_id}.wav", adapter
+        )
+        if adapter:
+            chosen = "OmniVoice"
         answer = {
             "id": request_id,
             "translated": translated,
@@ -664,7 +682,34 @@ class Session:
             answer["bankSize"] = len(self.models.bank)
         return answer
 
-    def speak(self, text, voice, timbre, request, name):
+    def _character_adapter(self, kind, index):
+        if kind != "character" or not self.args.revoice or index is None or not self.args.omni_model:
+            return None
+        card = self.casting.cast.entries[index]
+        if not card.get("lora"):
+            return None
+        from omni_client import adapter_path
+
+        path = adapter_path(self.args.characters, card["id"])
+        return path if path.is_file() else None
+
+    def speak(self, text, voice, timbre, request, name, adapter=None):
+        output = self.work / name
+        if adapter:
+            if not self.args.omni_model:
+                raise RuntimeError("Для LoRA установите OmniVoice и выберите русский язык озвучки")
+            if self.omni is None:
+                from omni_client import OmniClient
+
+                self.omni = OmniClient(self.args.omni_model, self.args.threads)
+            samples, rate = self.omni.synthesize(text, adapter, output)
+        else:
+            samples, rate = self._base_voice(text, voice, timbre)
+        samples = change_speed(samples, request_speed(request, self.speed), rate)
+        write_wave(output, samples, rate)
+        return output
+
+    def _base_voice(self, text, voice, timbre):
         """[text] read in [voice], over [timbre] where there is one, at the
         pace [request] asks for, written to [name] in the work directory."""
         audio = self.models.tts.apply_tts(
@@ -679,12 +724,7 @@ class Session:
         if timbre is not None:
             # The converter answers at its own rate; the file is written at it.
             samples, rate = self.models.converter.convert(samples, rate, timbre)
-        # Hurried while other lines are already waiting for the voice, so that
-        # the dubbing does not fall further behind the game.
-        samples = change_speed(samples, request_speed(request, self.speed), rate)
-        output = self.work / name
-        write_wave(output, samples, rate)
-        return output
+        return samples, rate
 
 
 # Which handler answers a request, by the key it carries, in the order they
@@ -701,6 +741,7 @@ HANDLERS = (
     ("listen", Session.listen),
     ("preview", Session.preview),
     ("diarize", Session.diarize),
+    ("recognize", Session.recognize),
 )
 
 

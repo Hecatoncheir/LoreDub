@@ -38,29 +38,17 @@ abstract final class NodeMetrics {
       Size(widthOf(kind), headerHeight + rowsOf(kind) * rowHeight + summaryHeight);
 
   /// Where a socket sits, measured from the top-left of its own node.
-  static Offset anchorOf(PipelineSocket socket) => switch (socket) {
-    PipelineSocket.gameAudio => Offset(width, rowCentre(0)),
-    PipelineSocket.screenText => Offset(width, rowCentre(0)),
-    PipelineSocket.detectionIn => Offset(0, rowCentre(0)),
-    PipelineSocket.detectedSpeaker => Offset(width, rowCentre(0)),
-    PipelineSocket.speechIn => Offset(0, rowCentre(0)),
-    PipelineSocket.speechText => Offset(width, rowCentre(0)),
-    PipelineSocket.translationIn => Offset(0, rowCentre(0)),
-    PipelineSocket.translatedText => Offset(width, rowCentre(0)),
-    PipelineSocket.voiceIn => Offset(0, rowCentre(0)),
-    PipelineSocket.voiceAudio => Offset(width, rowCentre(0)),
-    PipelineSocket.voiceCast => Offset(width, rowCentre(1)),
-    PipelineSocket.voiceSpeaker => Offset(0, rowCentre(1)),
-    PipelineSocket.mixIn => Offset(0, rowCentre(0)),
-    PipelineSocket.mixOut => Offset(width, rowCentre(0)),
-    PipelineSocket.mixCast => Offset(0, rowCentre(1)),
-    PipelineSocket.streamIn => Offset(0, rowCentre(0)),
-    PipelineSocket.characterIn => Offset(0, rowCentre(0)),
-    PipelineSocket.readBy => Offset(0, rowCentre(1)),
-    PipelineSocket.characterVoice => Offset(characterWidth, rowCentre(0)),
-    PipelineSocket.glossaryIn => Offset(0, rowCentre(0)),
-    PipelineSocket.glossaryOut => Offset(characterWidth, rowCentre(0)),
-  };
+  static Offset anchorOf(PipelineSocket socket) {
+    final x = socket.isInput ? 0.0 : widthOf(socket.owner);
+    final row = switch (socket) {
+      PipelineSocket.voiceCast ||
+      PipelineSocket.voiceSpeaker ||
+      PipelineSocket.mixCast ||
+      PipelineSocket.readBy => 1,
+      _ => 0,
+    };
+    return Offset(x, rowCentre(row));
+  }
 
   /// Where a socket sits on the canvas, node and all.
   static Offset portAt(PipelineNode node, PipelineSocket socket) =>

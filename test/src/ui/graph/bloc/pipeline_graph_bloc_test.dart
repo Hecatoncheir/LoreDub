@@ -15,6 +15,7 @@ import 'package:lore_dub/src/data/services/runtime_storage_service.dart';
 import 'package:lore_dub/src/data/services/settings_service.dart';
 import 'package:lore_dub/src/data/services/update_service.dart';
 import 'package:lore_dub/src/data/repositories/glossary_repository.dart';
+import 'package:lore_dub/src/domain/app_settings.dart';
 import 'package:lore_dub/src/domain/character.dart';
 import 'package:lore_dub/src/domain/glossary.dart';
 import 'package:lore_dub/src/domain/pipeline_graph.dart';
@@ -126,6 +127,29 @@ void main() {
     expect(const PipelineGraphUndone(), isNot(const PipelineGraphRedone()));
   });
 
+  test('линия к GigaChat меняет оба конца, отмена и повтор восстанавливают переводчик', () async {
+    const source = PipelinePort(PipelineNodeIds.recognition, PipelineSocket.speechText);
+    const input = PipelinePort(PipelineNodeIds.gigaChat, PipelineSocket.translationIn);
+    const voice = PipelinePort(PipelineNodeIds.voice, PipelineSocket.voiceIn);
+    await drawLink(source, input);
+    expect(cubits.settingsRepository.settings.usesGigaChat, isTrue);
+    expect(graph.state.graph.linkInto(input)?.from, source);
+    expect(graph.state.graph.linkInto(translationIn), isNull);
+    expect(graph.state.graph.linkInto(voice)?.from.nodeId, PipelineNodeIds.gigaChat);
+    graph.add(const PipelineGraphUndone());
+    await pumpEvents();
+    expect(cubits.settingsRepository.settings.usesGigaChat, isFalse);
+    graph.add(const PipelineGraphRedone());
+    await pumpEvents();
+    expect(cubits.settingsRepository.settings.usesGigaChat, isTrue);
+    await drawLink(
+      voice,
+      const PipelinePort(PipelineNodeIds.translation, PipelineSocket.translatedText),
+    );
+    expect(cubits.settingsRepository.settings.usesGigaChat, isFalse);
+    expect(graph.state.graph.linkInto(translationIn)?.from, source);
+  });
+
   test('draws the route the settings describe', () {
     expect(graph.state.graph.routed, isTrue);
     expect(graph.state.graph.linkInto(speechIn)?.from, gameAudio);
@@ -137,7 +161,7 @@ void main() {
     graph.add(PipelineLinkCut(route));
     await pumpEvents();
 
-    expect(cubits.settings.settings.captureRouted, isFalse);
+    expect(cubits.settingsRepository.settings.captureRouted, isFalse);
     expect(graph.state.graph.routed, isFalse);
     expect(graph.state.graph.linkInto(speechIn), isNull);
     for (final node in graph.state.graph.nodes) {
@@ -147,27 +171,29 @@ void main() {
 
     await drawLink(gameAudio, speechIn);
 
-    expect(cubits.settings.settings.captureRouted, isTrue);
+    expect(cubits.settingsRepository.settings.captureRouted, isTrue);
     expect(graph.state.graph.linkInto(speechIn)?.from, gameAudio);
-    expect(graph.state.graph.nodes.every((node) => !node.unrouted), isTrue);
+    expect(graph.state.graph.nodes.where((node) => node.unrouted).map((node) => node.id), [
+      PipelineNodeIds.gigaChat,
+    ]);
   });
 
   test('one step back puts a cut route together again', () async {
     graph.add(PipelineLinkCut(graph.state.graph.linkInto(speechIn)!));
     await pumpEvents();
-    expect(cubits.settings.settings.captureRouted, isFalse);
+    expect(cubits.settingsRepository.settings.captureRouted, isFalse);
 
     graph.add(const PipelineGraphUndone());
     await pumpEvents();
 
-    expect(cubits.settings.settings.captureRouted, isTrue);
+    expect(cubits.settingsRepository.settings.captureRouted, isTrue);
     expect(graph.state.graph.linkInto(speechIn)?.from, gameAudio);
   });
 
   test('a link the engine has no route for changes nothing and says why', () async {
     await drawLink(gameAudio, translationIn);
 
-    expect(cubits.settings.settings.captureRouted, isTrue);
+    expect(cubits.settingsRepository.settings.captureRouted, isTrue);
     expect(graph.state.refusal, ConnectionRefusal.signal);
   });
 
@@ -208,7 +234,7 @@ void main() {
     graph.add(PipelineLinkCut(graph.state.graph.linkInto(speechIn)!));
     await pumpEvents();
 
-    expect(cubits.settings.settings.captureRouted, isTrue);
+    expect(cubits.settingsRepository.settings.captureRouted, isTrue);
     expect(graph.state.refusal, ConnectionRefusal.locked);
   });
 
@@ -219,7 +245,7 @@ void main() {
     graph.add(PipelineLinkCut(graph.state.graph.linkInto(translationIn)!));
     await pumpEvents();
 
-    expect(cubits.settings.settings.targetLanguage, untranslatedDubbingLanguage);
+    expect(cubits.settingsRepository.settings.targetLanguage, untranslatedDubbingLanguage);
     expect(graph.state.refusal, isNull);
     expect(graph.state.graph.linkInto(translationIn), isNull);
   });
@@ -243,12 +269,34 @@ void main() {
 
     graph.add(const PipelineGraphUndone());
     await pumpEvents();
-    expect(cubits.settings.settings.captureRouted, isTrue);
+    expect(cubits.settingsRepository.settings.captureRouted, isTrue);
     expect(graph.state.canRedo, isTrue);
 
     graph.add(const PipelineGraphRedone());
     await pumpEvents();
-    expect(cubits.settings.settings.captureRouted, isFalse);
+    expect(cubits.settingsRepository.settings.captureRouted, isFalse);
+  });
+
+  test('отмена и повтор перемещения не сбрасывают настройки, изменённые вне схемы', () async {
+    graph.add(const PipelineNodeGrabbed(PipelineNodeIds.voice));
+    graph.add(const PipelineNodeMoved(PipelineNodeIds.voice, 30, -10));
+    graph.add(const PipelineArrangementSettled());
+    await pumpEvents();
+
+    final settings = cubits.settingsRepository;
+    final changed = settings.settings.copyWith(
+      translator: Translator.gigaChat,
+      whisperModel: 'new-model',
+      captureRouted: false,
+    );
+    await settings.save(changed);
+    graph.add(const PipelineGraphUndone());
+    await pumpEvents();
+    expect(settings.settings, changed);
+
+    graph.add(const PipelineGraphRedone());
+    await pumpEvents();
+    expect(settings.settings, changed);
   });
 
   test('a node dragged is written where it was left', () async {
@@ -390,12 +438,12 @@ void main() {
       await drawLink(gameAudio, speechIn);
       graph.add(PipelineNodeRemoved(PipelineNodeIds.character('smith')));
       await pumpEvents();
-      expect(cubits.settings.settings.captureRouted, isTrue);
+      expect(cubits.settingsRepository.settings.captureRouted, isTrue);
 
       graph.add(PipelineSchemeChosen(cut.id));
       await pumpEvents();
 
-      expect(cubits.settings.settings.captureRouted, isFalse);
+      expect(cubits.settingsRepository.settings.captureRouted, isFalse);
       expect(graph.state.layout.characters, ['guard', 'smith'], reason: 'the cards come back');
       expect(graph.state.graph.node(PipelineNodeIds.character('smith')), isNotNull);
     });
@@ -452,7 +500,7 @@ void main() {
       graph.add(PipelineSchemeChosen(cut.id));
       await pumpEvents();
 
-      expect(cubits.settings.settings.captureRouted, isTrue);
+      expect(cubits.settingsRepository.settings.captureRouted, isTrue);
       expect(graph.state.refusal, ConnectionRefusal.locked);
     });
 
@@ -712,7 +760,7 @@ void main() {
       graph.add(PipelineLinkCut(graph.state.graph.linkInto(speechIn)!));
       await pumpEvents();
 
-      expect(cubits.settings.settings.captureRouted, isTrue);
+      expect(cubits.settingsRepository.settings.captureRouted, isTrue);
       expect(graph.state.refusal, ConnectionRefusal.locked);
     });
 

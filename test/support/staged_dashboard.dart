@@ -307,7 +307,7 @@ class StagedDashboard {
 
   /// What the settings and the installed packages together decided.
   ModelSelection get selection =>
-      ModelSelection(models: downloads.state.models, settings: settings.settings);
+      ModelSelection(models: downloads.state.models, settings: settingsRepository.settings);
 
   /// [child] under these states and the repositories they were made of,
   /// the way `DashboardProviders` puts the application's.

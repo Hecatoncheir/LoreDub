@@ -6,6 +6,7 @@ import 'dart:async';
 import 'package:lore_dub/src/data/repositories/model_repository.dart';
 import 'package:lore_dub/src/domain/download_control.dart';
 import 'package:lore_dub/src/domain/model_package.dart';
+import 'package:lore_dub/src/domain/model_selection.dart';
 import 'package:mocktail/mocktail.dart';
 
 /// The model store without a disk: what is installed is [states], every
@@ -40,6 +41,10 @@ class FakeModelRepository extends Fake implements ModelRepository {
     if (loadFails) throw StateError('disk unreadable');
     return states;
   }
+
+  @override
+  Future<String?> omniVoiceDirectory(ModelSelection selection) async =>
+      selection.omniVoice?.installed == true ? 'models' : null;
 
   @override
   Future<String> directoryFor(ModelPackage model) async => 'models';

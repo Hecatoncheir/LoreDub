@@ -1,10 +1,7 @@
 // Copyright (c) 2026 LoreDub contributors.
 // SPDX-License-Identifier: MIT
 
-// The library as it is built anywhere but Windows, where there is nothing to
-// capture, read or play through: every call is answered as unsupported, and
-// the lists come back empty. It exists so that the build hook has something
-// to compile on the Linux CI job; the real sources stay free of fences.
+// Заглушка для платформ, кроме Windows и Linux.
 
 #include "lore_dub_native.h"
 

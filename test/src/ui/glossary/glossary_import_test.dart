@@ -1,13 +1,13 @@
 // Copyright (c) 2026 LoreDub contributors.
 // SPDX-License-Identifier: MIT
 
-import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lore_dub/l10n/app_localizations.dart';
 import 'package:lore_dub/src/ui/common/file_dialogs.dart';
 import 'package:lore_dub/src/ui/glossary/bloc/glossary_bloc.dart';
 import 'package:lore_dub/src/ui/glossary/glossary_panel.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:mocktail/mocktail.dart';
 
 import '../../../support/mock_blocs.dart';

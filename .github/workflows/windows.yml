@@ -21,8 +21,8 @@ jobs:
           fetch-depth: 0
       - uses: subosito/flutter-action@v2
         with:
-          # Pinned: the goldens below are drawn by one version of the engine.
-          flutter-version: 3.47.5
+          # Версия совпадает с проверками интерфейса в Linux.
+          flutter-version: 3.50.4
           channel: stable
           cache: true
       - run: flutter pub get
@@ -54,15 +54,14 @@ jobs:
         run: powershell -ExecutionPolicy Bypass -File tool/native_tests.ps1
       - name: The native library under MSVC's code analysis
         run: powershell -ExecutionPolicy Bypass -File tool/native_analyze.ps1
-      - name: Screenshots still match the interface
-        run: flutter test test/screenshots.dart
+      # Побайтовое сравнение снимков выполняется в build-linux на одном движке Flutter.
       - name: Cognitive complexity does not grow
         shell: pwsh
         env:
           BASE_REF: ${{ github.base_ref }}
           BEFORE: ${{ github.event.before }}
         run: |
-          dart pub global activate cognitive_complexity 0.2.4
+          dart pub global activate cognitive_complexity 2.1.0
           if ($env:BASE_REF) { $base = "origin/$env:BASE_REF" }
           elseif ($env:BEFORE -and $env:BEFORE -notmatch '^0+$') { $base = $env:BEFORE }
           else { $base = 'origin/main' }
@@ -75,14 +74,14 @@ jobs:
       - name: Widget structure and hand-written styles do not grow
         shell: pwsh
         run: |
-          dart pub global activate dart_code_linter 4.4.0
+          dart pub global activate dart_code_linter 4.4.5
           dart pub global run dart_code_linter:metrics analyze lib --reporter=json --json-path=build/metrics.json --no-fatal-warnings
           dart run tool/ratchet.dart --metrics build/metrics.json
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - name: The bloc library's own lints
         shell: pwsh
         run: |
-          dart pub global activate bloc_tools 0.1.0-dev.24
+          dart pub global activate bloc_tools 0.1.0-dev.28
           dart pub global run bloc_tools:bloc lint lib
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - run: flutter build windows --release

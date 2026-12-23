@@ -1,11 +1,11 @@
 // Copyright (c) 2026 LoreDub contributors.
 // SPDX-License-Identifier: MIT
 
-import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lore_dub/src/domain/hotkey.dart';
 import 'package:lore_dub/src/ui/common/key_marks.dart';
 import 'package:lore_dub/src/ui/common/keyed_text.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../../support/key_finders.dart';
 

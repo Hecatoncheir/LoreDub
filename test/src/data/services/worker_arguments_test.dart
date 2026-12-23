@@ -25,6 +25,26 @@ void main() {
     return at < 0 ? null : arguments[at + 1];
   }
 
+  test('локальная Ollama заменяет Marian независимо от модели распознавания', () {
+    final arguments = of(
+      const WorkerPlan(
+        threads: 2,
+        pythonExecutable: '',
+        runtimeDirectory: '',
+        models: ModelPaths(
+          gigaChat: true,
+          gigaAm: 'ctc.onnx',
+          omniVoice: 'omni',
+          translation: 'old',
+        ),
+      ).copyWith(glossary: 'glossary.json'),
+    );
+    expect(valueOf(arguments, '--ollama-model'), contains('GigaChat3.1'));
+    expect(arguments, isNot(contains('--translation-model')));
+    expect(valueOf(arguments, '--gigaam-model'), 'ctc.onnx');
+    expect(valueOf(arguments, '--omni-model'), 'omni');
+  });
+
   test('starts the script unbuffered, with the threads, the pace and the voice', () {
     final arguments = of(base);
 

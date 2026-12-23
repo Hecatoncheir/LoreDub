@@ -1,7 +1,7 @@
 // Copyright (c) 2026 LoreDub contributors.
 // SPDX-License-Identifier: MIT
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../../l10n/app_localizations.dart';
 import '../models/model_action.dart';
@@ -65,6 +65,7 @@ class CharacterTileActionBar extends StatelessWidget {
         // in words and reached on purpose.
         CharacterCardMenu(
           characterId: id,
+          onVoice: actions.onVoice,
           onExport: actions.onExport,
           onDelete: actions.onDelete,
           packs: model.packs,

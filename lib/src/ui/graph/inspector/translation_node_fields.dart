@@ -1,8 +1,8 @@
 // Copyright (c) 2026 LoreDub contributors.
 // SPDX-License-Identifier: MIT
 
-import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../../../l10n/app_localizations.dart';
 import '../../../domain/compute_device.dart';
@@ -15,6 +15,7 @@ import 'inspector_choices.dart';
 import 'inspector_field.dart';
 import 'inspector_note.dart';
 import 'stage_device_picker.dart';
+import '../../settings/translator_picker.dart';
 
 /// The translation node's panel: English in, the dubbing language out, and
 /// what the translator runs on.
@@ -63,9 +64,11 @@ class TranslationNodeFields extends StatelessWidget {
           ),
         ),
         InspectorNote(
-          text: scheme == PipelineScheme.screen
-              ? l10n.translationFromScreen
-              : l10n.translationFromWhisper,
+          text: switch (scheme) {
+            PipelineScheme.screen => l10n.translationFromScreen,
+            _ when facts.settings.usesGigaAm => l10n.gigaAmNote,
+            _ => l10n.translationFromWhisper,
+          },
         ),
         const SizedBox(height: 14),
         InspectorField(
@@ -85,11 +88,16 @@ class TranslationNodeFields extends StatelessWidget {
             onChanged: facts.running ? null : (language) => _choose(context, language),
           ),
         ),
-        StageDevicePicker(
-          stage: ComputeStage.translation,
-          facts: facts,
-          availability: availability,
+        InspectorField(
+          label: l10n.translatorTitle,
+          child: TranslatorPicker(settings: facts.settings, running: facts.running),
         ),
+        if (!facts.settings.usesGigaChat)
+          StageDevicePicker(
+            stage: ComputeStage.translation,
+            facts: facts,
+            availability: availability,
+          ),
       ],
     );
   }

@@ -29,6 +29,13 @@ void main() {
     );
   });
 
+  test('во время обучения LoRA нельзя запустить пробу голоса или заменить запись', () {
+    final training = idle.doing(CardActivity.training, 'ann');
+    expect(training.canPreview(dubbing: false, speechInstalled: true), isFalse);
+    expect(training.takesFiles(dubbing: false, converterInstalled: true), isFalse);
+    expect(training.done(CardActivity.training), idle);
+  });
+
   test('records on a running session, one card at a time', () {
     expect(idle.recordActionFor('ann'), isNull, reason: 'no session to record through');
     expect(recording.recordActionFor('ann'), RecordAction.stop);

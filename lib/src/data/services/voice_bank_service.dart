@@ -17,7 +17,7 @@ typedef VoiceBankRootProvider = Future<Directory> Function();
 /// and stripped to what every file system accepts. Without a game — system
 /// audio with nothing chosen — the voices share one bank of their own.
 String voiceBankFileName(String game) {
-  final stem = path
+  final stem = path.windows
       .basenameWithoutExtension(game.trim())
       .toLowerCase()
       .replaceAll(RegExp(r'[^a-z0-9._-]+'), '_')

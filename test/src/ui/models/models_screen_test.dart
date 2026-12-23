@@ -4,7 +4,6 @@
 // The models screen: recognition, the languages and the downloads.
 
 import 'package:flutter/gestures.dart' show PointerDeviceKind;
-import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lore_dub/src/data/services/model_catalog.dart';
 import 'package:lore_dub/src/data/services/settings_service.dart';
@@ -12,9 +11,10 @@ import 'package:lore_dub/src/domain/app_settings.dart';
 import 'package:lore_dub/src/domain/model_package.dart';
 import 'package:lore_dub/src/domain/pipeline_state.dart' show PipelineStatus;
 import 'package:lore_dub/src/ui/models/bloc/downloads_bloc.dart';
-import 'package:lore_dub/src/ui/shell/bloc/navigation_cubit.dart';
 import 'package:lore_dub/src/ui/settings/bloc/settings_bloc.dart';
+import 'package:lore_dub/src/ui/shell/bloc/navigation_cubit.dart';
 import 'package:lore_dub/src/ui/theme.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:mocktail/mocktail.dart';
 
 import '../../../support/dashboard_harness.dart';
@@ -187,7 +187,7 @@ void main() {
     );
     await pumpDashboard(tester, cubits, const Size(1280, 720));
 
-    expect(cubits.settings.settings.targetLanguage, 'ru');
+    expect(cubits.settingsRepository.settings.targetLanguage, 'ru');
     expect(cubits.selection.requiredModelsInstalled, isTrue);
 
     cubits.settings.add(const TargetLanguageChosen('de'));

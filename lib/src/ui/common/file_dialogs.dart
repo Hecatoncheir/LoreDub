@@ -16,6 +16,12 @@ class FileDialogs {
     XTypeGroup(label: 'LoreDub', extensions: ['json']),
   ];
 
+  Future<String?> openAdapter() async => (await openFile(
+    acceptedTypeGroups: const [
+      XTypeGroup(label: 'LoRA', extensions: ['safetensors']),
+    ],
+  ))?.path;
+
   /// The files the player chose to read, none when the dialog was closed.
   Future<List<String>> openJson() async => [
     for (final file in await openFiles(acceptedTypeGroups: _json)) file.path,

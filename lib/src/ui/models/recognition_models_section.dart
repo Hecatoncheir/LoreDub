@@ -1,8 +1,8 @@
 // Copyright (c) 2026 LoreDub contributors.
 // SPDX-License-Identifier: MIT
 
-import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../../l10n/app_localizations.dart';
 import '../../domain/model_package.dart';
@@ -54,7 +54,9 @@ class RecognitionModelsSection extends StatelessWidget {
               : Padding(
                   padding: const EdgeInsets.only(top: 18),
                   child: WhisperModelChart(
-                    models: selection.recognitionModels,
+                    models: selection.recognitionModels
+                        .where((item) => !item.model.isGigaAm)
+                        .toList(),
                     selectedId: selection.recognition?.model.id,
                     running: running,
                     isStopping: downloads.isStopping,

@@ -48,11 +48,11 @@ class UpdateRepository {
   /// `explorer.exe` is how the application already opens the model folder,
   /// which keeps this off a separate dependency.
   Future<void> openPage(Uri page) async {
-    if (!Platform.isWindows) {
+    if (!Platform.isWindows && !Platform.isLinux) {
       throw const LoreDubFailure(FailureCode.explorerUnsupported);
     }
     await Process.start(
-      'explorer.exe',
+      Platform.isLinux ? 'xdg-open' : 'explorer.exe',
       [page.toString()],
       mode: ProcessStartMode.detached,
     );

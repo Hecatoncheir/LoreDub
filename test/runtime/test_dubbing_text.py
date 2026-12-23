@@ -72,6 +72,12 @@ class GlossaryTest(unittest.TestCase):
 
 
 class LatinTest(unittest.TestCase):
+    def test_initial_y_vowel_y_and_unmapped_character(self):
+        self.assertEqual(transliterated("York"), "Йорк")
+        self.assertEqual(transliterated("my-42"), "ми-42")
+        self.assertEqual(transliterated("Switch"), "Свич")
+
+
     def test_writes_a_name_out_in_cyrillic(self):
         written = transliterated("Rapture")
         self.assertTrue(written)

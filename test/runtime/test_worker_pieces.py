@@ -9,9 +9,12 @@ python -m unittest discover -s test/runtime
 """
 
 import importlib.util
+import json
 import pathlib
 import sys
+import tempfile
 import unittest
+from types import SimpleNamespace
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "assets" / "runtime"))
@@ -21,6 +24,37 @@ if HAS_NUMPY:
     import audio
     import inference_worker as worker
     import voices
+
+
+@unittest.skipUnless(HAS_NUMPY, "для работы с голосами нужен numpy")
+class CastingTest(unittest.TestCase):
+    def test_partial_invalid_file_preserves_other_speakers(self):
+        with tempfile.TemporaryDirectory() as folder:
+            path = pathlib.Path(folder) / "voices.json"
+            bad = {"vector": ["bad"]}
+            card = {"id": "guard", "vector": [1.0], "voice": "guard"}
+            path.write_text(json.dumps({"characters": [bad, card], "voices": [[0.2], bad, card]}))
+            cast = voices.CharacterCast(path)
+            bank = voices.VoiceBank(path)
+            self.assertEqual(len(cast), 1)
+            self.assertEqual(cast.identifier(0), "guard")
+            self.assertEqual(len(bank), 2)
+            self.assertIsNone(bank.voice_of(0))
+            self.assertEqual(bank.voice_of(1), "guard")
+
+    def test_voice_is_stable_across_gender_changes_and_noise(self):
+        args = SimpleNamespace(
+            male_voices="one,two", female_voices="three", follow_speaker=True, characters=None, as_heard=""
+        )
+        models = SimpleNamespace(torch=None, converter=None, bank=None, voices=[], speaker="three")
+        casting = worker.Casting(args, models)
+        casting.speakers.add([1.0])
+        casting.speakers.add([0.5])
+        male = SimpleNamespace(gender="male")
+        self.assertEqual(casting.voice_for(male, "voice", 0), "one")
+        self.assertEqual(casting.voice_for(male, "voice", 1), "two")
+        self.assertEqual(casting.voice_for(SimpleNamespace(gender=None), None, None), "two")
+        self.assertEqual(casting.voice_for(SimpleNamespace(gender="female"), "voice", 0), "one")
 
 
 @unittest.skipUnless(HAS_NUMPY, "the worker imports numpy")

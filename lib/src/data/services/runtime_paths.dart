@@ -11,8 +11,11 @@ import '../../domain/failure.dart';
 String bundledRuntimeDirectory() =>
     path.join(File(Platform.resolvedExecutable).parent.path, 'runtime');
 
-String bundledPythonExecutablePath({String? runtimeDirectory}) =>
-    path.join(runtimeDirectory ?? bundledRuntimeDirectory(), 'python', 'python.exe');
+String bundledPythonExecutablePath({String? runtimeDirectory}) => path.join(
+  runtimeDirectory ?? bundledRuntimeDirectory(),
+  'python',
+  Platform.isLinux ? path.join('bin', 'python3') : 'python.exe',
+);
 
 /// Each whisper.cpp build gets its own folder: they ship ggml libraries of
 /// the same name compiled against different backends, so mixing them in one
@@ -29,7 +32,7 @@ String whisperExecutablePath({
 }) => path.join(
   runtimeDirectory ?? bundledRuntimeDirectory(),
   whisperBackendDirectory(backend),
-  'whisper-cli.exe',
+  Platform.isLinux ? 'whisper-cli' : 'whisper-cli.exe',
 );
 
 /// Verifies the whisper.cpp binary before the pipeline ducks the game and

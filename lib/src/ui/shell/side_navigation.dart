@@ -1,8 +1,8 @@
 // Copyright (c) 2026 LoreDub contributors.
 // SPDX-License-Identifier: MIT
 
-import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../../l10n/app_localizations.dart';
 import '../app_icons.dart';
@@ -74,13 +74,14 @@ class SideNavigation extends StatelessWidget {
                     onTap: () =>
                         context.read<NavigationCubit>().selectSection(DashboardSection.live),
                   ),
-                  NavigationItem(
-                    icon: (color) => Icon(Icons.highlight_alt_rounded, size: 21, color: color),
-                    label: AppLocalizations.of(context).navSnapshot,
-                    selected: shell.section == DashboardSection.snapshot,
-                    onTap: () =>
-                        context.read<NavigationCubit>().selectSection(DashboardSection.snapshot),
-                  ),
+                  if (Theme.of(context).platform != TargetPlatform.linux)
+                    NavigationItem(
+                      icon: (color) => Icon(Icons.highlight_alt_rounded, size: 21, color: color),
+                      label: AppLocalizations.of(context).navSnapshot,
+                      selected: shell.section == DashboardSection.snapshot,
+                      onTap: () =>
+                          context.read<NavigationCubit>().selectSection(DashboardSection.snapshot),
+                    ),
                   NavigationGroup(label: AppLocalizations.of(context).navGroupSetup),
                   NavigationItem(
                     icon: (color) => Icon(Icons.groups_rounded, size: 21, color: color),
@@ -121,7 +122,9 @@ class SideNavigation extends StatelessWidget {
           // reads down one left edge.
           padding: EdgeInsets.fromLTRB(FooterInsets.start, 0, 12, 12),
           child: Text(
-            'WINDOWS · LOCAL PROCESSING',
+            Theme.of(context).platform == TargetPlatform.linux
+                ? 'LINUX · CPU'
+                : 'WINDOWS · LOCAL PROCESSING',
             maxLines: 1,
             // The monospaced face is wider than the label had room for.
             style: TextStyle(

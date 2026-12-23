@@ -1,14 +1,11 @@
 // Copyright (c) 2026 LoreDub contributors.
 // SPDX-License-Identifier: MIT
 
-import '../../../domain/screen_reading.dart';
-
 import 'dart:async';
 
 import 'package:bloc_concurrency/bloc_concurrency.dart';
 import 'package:equatable/equatable.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
-import 'package:path/path.dart' as path;
 
 import '../../../data/repositories/install_repository.dart';
 import '../../../data/repositories/sources_repository.dart';
@@ -22,6 +19,7 @@ import '../../../domain/game_process.dart';
 import '../../../domain/model_package.dart';
 import '../../../domain/model_selection.dart';
 import '../../../domain/pipeline_state.dart';
+import '../../../domain/screen_reading.dart';
 import '../../../domain/session_coordinator.dart';
 import '../../../data/repositories/settings_repository.dart';
 import '../../shell/bloc/failure_cubit.dart';
@@ -168,12 +166,12 @@ class SessionBloc extends Bloc<SessionEvent, SessionState> {
   /// Hands the engine everything one live session needs.
   Future<void> _startLive(ModelSelection selection, Emitter<SessionState> emit) async {
     try {
-      final settings = _settings.settings;
+      final settings = selection.settings;
       // Dubbing into English has no translator to carry a target token.
-      final translation = selection.translates
+      final translation = selection.needsMarian
           ? selection.forTargetLanguage(ModelKind.translation)!.model
           : null;
-      final speech = selection.forTargetLanguage(ModelKind.speech)!.model;
+      final speech = selection.speechPackage!;
       await _session.start(
         process: selection.requiresProcess ? _process : null,
         settings: settings,
@@ -181,7 +179,13 @@ class SessionBloc extends Bloc<SessionEvent, SessionState> {
         worker: WorkerPlan.under(
           settings,
           runtimeDirectory: _downloads.parts.runtimeDirectory,
-          models: await _modelPaths(selection),
+          models: await _modelRepository.speechPaths(
+            selection,
+            recognition: selection.recognition!.model,
+            marian: translation,
+            gigaChat: settings.usesGigaChat,
+            useConverter: selection.needsVoiceConverter,
+          ),
           backends: _backends,
           speaker: selection.voice,
           sourceLanguage: settings.effectiveSourceLanguage,
@@ -222,28 +226,6 @@ class SessionBloc extends Bloc<SessionEvent, SessionState> {
     if (state.status != PipelineStatus.starting) return;
     emit(
       state.copyWith(status: PipelineStatus.idle, clearStartupProgress: true, startupStage: ''),
-    );
-  }
-
-  /// Where each model this session runs on actually sits. Whisper and the
-  /// speech model are named by file, the other two by directory.
-  Future<ModelPaths> _modelPaths(ModelSelection selection) async {
-    final recognition = selection.recognition!.model;
-    // Dubbing into English names no translator: the session runs without one.
-    final translation = selection.translates
-        ? selection.forTargetLanguage(ModelKind.translation)!.model
-        : null;
-    final speech = selection.forTargetLanguage(ModelKind.speech)!.model;
-    return ModelPaths(
-      whisper: path.join(
-        await _modelRepository.directoryFor(recognition),
-        recognition.primaryFileName,
-      ),
-      translation: translation == null ? null : await _modelRepository.directoryFor(translation),
-      speech: path.join(await _modelRepository.directoryFor(speech), speech.primaryFileName),
-      converter: selection.needsVoiceConverter
-          ? await _modelRepository.directoryFor(selection.voiceConverter!.model)
-          : null,
     );
   }
 
@@ -292,50 +274,40 @@ class SessionBloc extends Bloc<SessionEvent, SessionState> {
       ),
     );
     try {
-      final settings = _settings.settings;
-      // Text in the language it is voiced in -- English into English, or the
-      // dubbing language itself -- has nothing to translate: the same
-      // session without Marian in it.
-      final translation = selection.screenTranslates
-          ? selection.forTargetLanguage(ModelKind.translation)!.model
-          : null;
-      final speech = selection.forTargetLanguage(ModelKind.speech)!.model;
-      final speechDirectory = await _modelRepository.directoryFor(speech);
-      // The voices behind the subtitles are followed only where the frame
-      // is read at all, and only with the converter to hear them by.
-      final converter = selection.voiceConverter;
-      final hearsVoices =
-          reading.readsSubtitles && settings.screenVoices && (converter?.installed ?? false);
-      await _session.startScreenText(
-        reading: reading,
-        hearsVoices: hearsVoices,
-        process: _process,
-        settings: settings,
-        worker: WorkerPlan.under(
-          settings,
-          runtimeDirectory: _downloads.parts.runtimeDirectory,
-          models: ModelPaths(
-            translation: translation == null
-                ? null
-                : await _modelRepository.directoryFor(translation),
-            speech: path.join(speechDirectory, speech.primaryFileName),
-            converter: hearsVoices ? await _modelRepository.directoryFor(converter!.model) : null,
-          ),
-          backends: _backends,
-          // What a line is read in where nothing was heard saying it: a
-          // selected line has no sound of its own to follow a speaker by.
-          speaker: selection.voice,
-          translationPrefix: translation?.translationPrefix ?? '',
-          // The voices are carried over the reading where they are heard.
-          revoice: hearsVoices,
-          // The same bank the dubbing session keeps, so a character met
-          // while the subtitles are read is met again when it runs.
-          voiceBank: hearsVoices ? await _voiceBank.fileFor(_game) : null,
-        ),
-      );
+      await _startScreen(selection, reading);
     } catch (exception) {
       _onStartFailed(exception, emit);
     }
+  }
+
+  Future<void> _startScreen(ModelSelection selection, ScreenReading reading) async {
+    final settings = selection.settings;
+    final marian = selection.needsScreenMarian
+        ? selection.forTargetLanguage(ModelKind.translation)!.model
+        : null;
+    // У выделенного текста нет звука, по которому можно узнать персонажа.
+    final hearsVoices = reading.readsSubtitles && settings.screenVoices && selection.measuresVoices;
+    await _session.startScreenText(
+      reading: reading,
+      hearsVoices: hearsVoices,
+      process: _process,
+      settings: settings,
+      worker: WorkerPlan.under(
+        settings,
+        runtimeDirectory: _downloads.parts.runtimeDirectory,
+        models: await _modelRepository.speechPaths(
+          selection,
+          marian: marian,
+          gigaChat: selection.needsScreenGigaChat,
+          useConverter: hearsVoices,
+        ),
+        backends: _backends,
+        speaker: selection.voice,
+        translationPrefix: marian?.translationPrefix ?? '',
+        revoice: hearsVoices,
+        voiceBank: hearsVoices ? await _voiceBank.fileFor(_game) : null,
+      ),
+    );
   }
 
   /// Starts or ends the session that places the voices of the scene: the

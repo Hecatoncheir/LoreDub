@@ -1,4 +1,4 @@
-name: Windows release
+name: LoreDub release
 
 on:
   push:
@@ -31,7 +31,7 @@ jobs:
         with:
           # The same engine windows.yml pins, so the release is built by the
           # version whose tests and goldens passed.
-          flutter-version: 3.47.5
+          flutter-version: 3.50.4
           channel: stable
           cache: true
       - name: Cache bundled inference runtime
@@ -76,3 +76,21 @@ jobs:
           } else {
             gh release create $tag $assets[0].FullName --repo $env:GITHUB_REPOSITORY --verify-tag --title "LoreDub $version" --notes-file dist/release-notes.md
           }
+
+  linux:
+    needs: release
+    permissions:
+      contents: write
+    runs-on: ubuntu-24.04
+    env:
+      RELEASE_TAG: ${{ inputs.tag || github.ref_name }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.tag || github.ref }}
+          persist-credentials: false
+      - uses: ./.github/actions/build-linux
+      - name: Добавить Linux в релиз
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release upload "$RELEASE_TAG" dist/*.run dist/*.run.sha256 --clobber

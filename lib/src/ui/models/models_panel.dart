@@ -1,14 +1,17 @@
 // Copyright (c) 2026 LoreDub contributors.
 // SPDX-License-Identifier: MIT
 
-import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:material_ui/material_ui.dart';
 
 import 'bloc/downloads_bloc.dart';
 import '../common/bloc/session_bloc.dart';
 import '../settings/bloc/settings_bloc.dart';
 import '../common/dashboard_context.dart';
 import 'language_pairs_section.dart';
+import '../../../l10n/app_localizations.dart';
+import '../common/module_label.dart';
+import 'recognition_model_cards.dart';
 import 'recognition_models_section.dart';
 import 'voice_converters_section.dart';
 
@@ -43,6 +46,14 @@ class ModelsPanel extends StatelessWidget {
             ),
             const SizedBox(height: 26),
             VoiceConvertersSection(
+              selection: context.selection,
+              downloads: downloads,
+              running: running,
+            ),
+            const SizedBox(height: 26),
+            ModuleLabel(number: '04', label: AppLocalizations.of(context).optionalModels),
+            RecognitionModelCards(
+              optional: true,
               selection: context.selection,
               downloads: downloads,
               running: running,

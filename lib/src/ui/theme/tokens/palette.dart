@@ -1,7 +1,7 @@
 // Copyright (c) 2026 LoreDub contributors.
 // SPDX-License-Identifier: MIT
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Nunito carries the headings, its wider sibling sets the running text, and
 /// JetBrains Mono is reserved for the instrument markings — module numbers,

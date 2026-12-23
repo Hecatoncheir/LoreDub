@@ -6,8 +6,8 @@ import 'section_mark.dart';
 import '../live/live_title_switch.dart';
 import '../screen_text/screen_title_switch.dart';
 
-import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../domain/pipeline_state.dart';
 import '../../../l10n/app_localizations.dart';

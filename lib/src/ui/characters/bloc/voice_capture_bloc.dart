@@ -5,7 +5,6 @@ import 'dart:async';
 
 import 'package:equatable/equatable.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
-import 'package:path/path.dart' as path;
 
 import '../../../data/repositories/cast_repository.dart';
 import '../../../data/repositories/install_repository.dart';
@@ -14,10 +13,10 @@ import '../../../data/repositories/session_repository.dart';
 import '../../../data/repositories/settings_repository.dart';
 import '../../../domain/built_voice.dart';
 import '../../../domain/character.dart';
+import '../../../domain/app_settings.dart';
 import '../../../domain/engine_event.dart';
 import '../../../domain/failure.dart';
 import '../../../domain/game_process.dart';
-import '../../../domain/model_package.dart';
 import '../../../domain/model_selection.dart';
 import '../../../domain/pipeline_state.dart';
 import '../../../domain/session_coordinator.dart';
@@ -54,6 +53,8 @@ class VoiceCaptureBloc extends Bloc<VoiceCaptureEvent, VoiceCaptureState> {
     on<RecordingStopped>((event, emit) => _stopRecording(emit));
     on<VoiceFilesDropped>(_onFilesDropped);
     on<SampleAsked>(_onSampleAsked);
+    on<CharacterVoiceChosen>(_onVoiceChosen);
+    on<AdapterCancelled>((event, emit) => _cast.cancelAdapter());
     on<ClipPlayed>(_onClipPlayed);
     on<SoundStopped>((event, emit) {
       if (state.sounding) _session.stopWave();
@@ -136,7 +137,7 @@ class VoiceCaptureBloc extends Bloc<VoiceCaptureEvent, VoiceCaptureState> {
 
   Future<void> _onToggled(RecordingSessionToggled event, Emitter<VoiceCaptureState> emit) async {
     if (state.running) return _stopSession(emit);
-    if (event.initializing || _workerTaken || !_selection.measuresVoices) return;
+    if (event.initializing || state.training || _workerTaken || !_selection.measuresVoices) return;
     _errors.report(null);
     emit(state.copyWith(status: PipelineStatus.starting));
     try {
@@ -296,11 +297,8 @@ class VoiceCaptureBloc extends Bloc<VoiceCaptureEvent, VoiceCaptureState> {
   /// card plays back, so what the player hears is a recording they gave it.
   Future<void> _onFilesDropped(VoiceFilesDropped event, Emitter<VoiceCaptureState> emit) async {
     final (id, paths) = (event.id, event.paths);
-    if (paths.isEmpty ||
-        state.building ||
-        state.recording ||
-        _workerTaken ||
-        !_selection.measuresVoices) {
+    if (paths.isEmpty) return;
+    if (!state.takesFiles(dubbing: _workerTaken, converterInstalled: _selection.measuresVoices)) {
       return;
     }
     if (!_cast.cast.any((character) => character.id == id)) return;
@@ -378,33 +376,28 @@ class VoiceCaptureBloc extends Bloc<VoiceCaptureEvent, VoiceCaptureState> {
   /// not. Recording is the other way round, and so is measuring files, so
   /// neither runs together with a sample.
   Future<void> _onSampleAsked(SampleAsked event, Emitter<VoiceCaptureState> emit) async {
-    if (state.sounding ||
-        state.running ||
-        state.building ||
-        _workerTaken ||
-        !_selection.speaksSamples) {
-      return;
-    }
+    final selection = _selection;
+    if (!state.canPreview(dubbing: _workerTaken, speechInstalled: selection.speaksSamples)) return;
     final cast = _cast.cast;
     final character = cast.where((value) => value.id == event.id).firstOrNull;
     if (character == null) return;
     emit(state.doing(CardActivity.previewing, event.id));
     try {
-      final selection = _selection;
       // A card read in another's voice is heard as that other: the sample
       // answers what the dubbing will do, not what the card holds. One hop
       // only, as the worker reads it.
       final read = cast.where((value) => value.id == character.voicedBy).firstOrNull ?? character;
       if (!state.previewReady) {
-        await _loadSpeechForPreview();
+        await _loadSpeechForPreview(selection);
         emit(state.copyWith(previewReady: true));
       }
       await _session.previewVoice(
         // The line is in the language the voice speaks, which is the one
         // being dubbed into — not the one the interface is in.
-        text: voiceSample(_settings.settings.targetLanguage, character.name),
+        text: voiceSample(selection.settings.targetLanguage, character.name),
         voice: read.voice ?? selection.voice,
         timbre: selection.clonesVoice ? read.vector : const [],
+        adapter: await _previewAdapter(read, selection),
       );
     } catch (exception) {
       // Another screen taking the worker over is no failure of this one.
@@ -414,20 +407,52 @@ class VoiceCaptureBloc extends Bloc<VoiceCaptureEvent, VoiceCaptureState> {
     }
   }
 
-  Future<void> _loadSpeechForPreview() async {
+  Future<String?> _previewAdapter(Character card, ModelSelection selection) async {
+    if (!card.lora || !selection.clonesVoice) return null;
+    if (await _modelRepository.omniVoiceDirectory(selection) == null) return null;
+    return _cast.adapterFor(card.id);
+  }
+
+  Future<void> _onVoiceChosen(CharacterVoiceChosen event, Emitter<VoiceCaptureState> emit) async {
+    if (state.busy.isNotEmpty || state.running || _workerTaken) return;
+    final id = event.id;
     final selection = _selection;
-    final speech = selection.forTargetLanguage(ModelKind.speech)!.model;
+    if (!_cast.cast.any((card) => card.id == id && card.isReady)) return;
+    _errors.report(null);
+    emit(state.doing(CardActivity.training, id).copyWith(adapterProgress: ''));
+    try {
+      if (state.previewReady) await _stopSession(emit);
+      final weights = await _modelRepository.omniVoiceDirectory(selection);
+      if (event.lora && weights == null) {
+        throw StateError('Установите OmniVoice и выберите русский язык озвучки');
+      }
+      await _cast.chooseAdapter(
+        id: id,
+        lora: event.lora,
+        weights: weights,
+        importFrom: event.importFrom,
+        transcript: event.transcript,
+        threads: selection.settings.cpuThreads,
+        progress: (value) => emit(state.copyWith(adapterProgress: value)),
+      );
+      await _settings.save(_settings.settings.withVoiceMode(VoiceMode.original));
+    } catch (error) {
+      if (!isPipelineStopped(error)) _errors.report(error);
+    } finally {
+      emit(state.done(CardActivity.training));
+    }
+  }
+
+  Future<void> _loadSpeechForPreview(ModelSelection selection) async {
     await _session.startVoicePreview(
       WorkerPlan.under(
-        _settings.settings,
+        selection.settings,
         runtimeDirectory: _downloads.parts.runtimeDirectory,
-        models: ModelPaths(
-          speech: path.join(await _modelRepository.directoryFor(speech), speech.primaryFileName),
-          converter: selection.needsVoiceConverter
-              ? await _modelRepository.directoryFor(selection.voiceConverter!.model)
-              : null,
+        models: await _modelRepository.speechPaths(
+          selection,
+          useConverter: selection.needsVoiceConverter,
         ),
-        backends: StageBackends.resolved(_settings.settings, _downloads.parts.availability),
+        backends: StageBackends.resolved(selection.settings, _downloads.parts.availability),
         speaker: selection.voice,
       ),
     );
@@ -496,6 +521,7 @@ class VoiceCaptureBloc extends Bloc<VoiceCaptureEvent, VoiceCaptureState> {
   @override
   Future<void> close() async {
     _endTicks();
+    if (state.cardDoing(CardActivity.training) != null) _cast.cancelAdapter();
     await _engine.cancel();
     await _written.cancel();
     return super.close();

@@ -20,18 +20,17 @@ final _notWordCharacter = RegExp(r'[^\p{L}\p{N}]', unicode: true);
 /// and a dash or a quote standing on its own is not counted as a word.
 String? freshOcrText(String? previous, String current) {
   final tokens = _words(current);
-  if (!tokens.any(_isWord)) return null;
-  final before = [
-    for (final word in previous == null ? const <String>[] : _words(previous))
-      if (_isWord(word)) _comparable(word),
-  ];
+  final positions = <int>[];
+  final now = <String>[];
+  for (final (index, token) in tokens.indexed) {
+    final word = _comparable(token);
+    if (word.isEmpty) continue;
+    positions.add(index);
+    now.add(word);
+  }
+  if (now.isEmpty) return null;
+  final before = _words(previous ?? '').map(_comparable).where((word) => word.isNotEmpty).toList();
   if (before.isEmpty) return tokens.join(' ');
-  // Where each word of [current] sits among the tokens, punctuation aside.
-  final positions = [
-    for (var index = 0; index < tokens.length; index++)
-      if (_isWord(tokens[index])) index,
-  ];
-  final now = [for (final position in positions) _comparable(tokens[position])];
 
   final common = _lcsTable(before, now);
   if (common[0][0] * 2 <= before.length) return tokens.join(' ');
@@ -109,5 +108,3 @@ List<String> _runs(List<String> tokens, List<int> positions, List<int> fresh) {
 List<String> _words(String text) => text.split(_space).where((word) => word.isNotEmpty).toList();
 
 String _comparable(String word) => word.toLowerCase().replaceAll(_notWordCharacter, '');
-
-bool _isWord(String word) => _comparable(word).isNotEmpty;

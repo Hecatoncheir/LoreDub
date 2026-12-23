@@ -2,7 +2,7 @@
 
 ## Project Structure & Module Organization
 
-LoreDub is a Windows-only Flutter desktop application. Dart code lives in `lib/`: domain
+LoreDub is a Flutter desktop application for Windows and Linux. Dart code lives in `lib/`: domain
 models and pure decisions are under `lib/src/domain`, persistence and platform services under
 `lib/src/data`, and widgets plus their Blocs and Cubits under `lib/src/ui`. Native Windows capture, playback,
 OCR, and hotkey code is in `native/`, compiled through `hook/build.dart`. Python inference
@@ -36,8 +36,8 @@ dart pub global run bloc_tools:bloc lint lib      # the `bloc:` rules in analysi
 that fails; run it before pushing (`-SkipBuild` leaves out the release build). A step added to the
 workflow is a step added there.
 
-The two ratchets CI runs, after `dart pub global activate cognitive_complexity 0.2.4` and
-`dart_code_linter 4.4.0`:
+The two ratchets CI runs, after `dart pub global activate cognitive_complexity 2.1.0` and
+`dart_code_linter 4.4.5`:
 
 - `dart pub global run cognitive_complexity --git-diff=origin/main --fail-on-increase
   --fail-threshold 15 lib`: a new function above 15, or one already above it growing, fails.

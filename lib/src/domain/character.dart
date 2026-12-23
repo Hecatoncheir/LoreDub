@@ -18,6 +18,7 @@ class Character {
     this.voice,
     this.seconds = 0,
     this.voicedBy,
+    this.lora = false,
   });
 
   factory Character.fromJson(Map<String, Object?> json) => Character(
@@ -31,6 +32,7 @@ class Character {
     voice: json['voice'] as String?,
     seconds: (json['seconds'] as num?)?.toDouble() ?? 0,
     voicedBy: json['voicedBy'] as String?,
+    lora: json['lora'] == true,
   );
 
   /// What the file keeps; the id is written so a card brought back after an
@@ -58,6 +60,7 @@ class Character {
   /// still gets the second one's voice. A chain would be a riddle, and two
   /// cards pointing at each other a loop.
   final String? voicedBy;
+  final bool lora;
 
   /// Whether the card can be used at all: a name and a fingerprint.
   bool get isReady => name.trim().isNotEmpty && vector.isNotEmpty;
@@ -72,6 +75,7 @@ class Character {
     double? seconds,
     String? voicedBy,
     bool clearVoicedBy = false,
+    bool? lora,
   }) => Character(
     id: id,
     name: name ?? this.name,
@@ -80,6 +84,7 @@ class Character {
     voice: clearVoice ? null : voice ?? this.voice,
     seconds: seconds ?? this.seconds,
     voicedBy: clearVoicedBy ? null : voicedBy ?? this.voicedBy,
+    lora: lora ?? this.lora,
   );
 
   Map<String, Object?> toJson() => {
@@ -90,6 +95,7 @@ class Character {
     if (voice != null) 'voice': voice,
     'seconds': seconds,
     if (voicedBy != null) 'voicedBy': voicedBy,
+    if (lora) 'lora': true,
   };
 }
 

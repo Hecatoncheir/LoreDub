@@ -1,7 +1,7 @@
 // Copyright (c) 2026 LoreDub contributors.
 // SPDX-License-Identifier: MIT
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../domain/app_settings.dart';
 import '../../domain/spoken_language.dart';
@@ -29,6 +29,12 @@ class EmptyTranscript extends StatelessWidget {
     // read in the language it is written in.
     final read = fromScreen ? settings.textLanguage : untranslatedDubbingLanguage;
     final heard = settings.targetLanguage;
+    if (read != heard && settings.usesGigaChat) {
+      final recognition = settings.usesGigaAm ? 'GigaAM-v4' : 'Whisper';
+      final source = fromScreen ? 'Windows OCR' : recognition;
+      return '$source → GigaChat → Vosk';
+    }
+    if (!fromScreen && settings.usesGigaAm) return 'GigaAM-v4 → Marian → Vosk';
     // Where nothing is translated there is no Marian in the line at all, and
     // naming it would describe a stage that is not loaded.
     return switch ((fromScreen, read == heard, read == untranslatedDubbingLanguage)) {

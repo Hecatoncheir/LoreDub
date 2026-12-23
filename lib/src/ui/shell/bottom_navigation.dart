@@ -1,8 +1,8 @@
 // Copyright (c) 2026 LoreDub contributors.
 // SPDX-License-Identifier: MIT
 
-import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../../l10n/app_localizations.dart';
 import '../app_icons.dart';
@@ -20,13 +20,17 @@ class BottomNavigation extends StatelessWidget {
 
   Widget _build(BuildContext context, DashboardSection section) {
     final scheme = Theme.of(context).colorScheme;
+    final screen = Theme.of(context).platform != TargetPlatform.linux;
+    final sections = DashboardSection.values
+        .where((value) => screen || value != DashboardSection.snapshot)
+        .toList();
     return NavigationBar(
       height: 68,
       backgroundColor: context.colors.panel,
       indicatorColor: context.colors.accent,
-      selectedIndex: section.index,
+      selectedIndex: sections.indexOf(section),
       onDestinationSelected: (index) =>
-          context.read<NavigationCubit>().selectSection(DashboardSection.values[index]),
+          context.read<NavigationCubit>().selectSection(sections[index]),
       destinations: [
         NavigationDestination(
           // The bar tints its font icons itself, which leaves the drawing
@@ -35,10 +39,11 @@ class BottomNavigation extends StatelessWidget {
           selectedIcon: LoreDubIcons.audioCapture(color: scheme.onSecondaryContainer),
           label: AppLocalizations.of(context).navLive,
         ),
-        NavigationDestination(
-          icon: const Icon(Icons.highlight_alt_rounded),
-          label: AppLocalizations.of(context).navSnapshot,
-        ),
+        if (screen)
+          NavigationDestination(
+            icon: const Icon(Icons.highlight_alt_rounded),
+            label: AppLocalizations.of(context).navSnapshot,
+          ),
         NavigationDestination(
           icon: const Icon(Icons.groups_rounded),
           label: AppLocalizations.of(context).navCharacters,

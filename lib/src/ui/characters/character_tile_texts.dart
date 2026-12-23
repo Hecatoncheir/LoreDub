@@ -26,7 +26,8 @@ class CharacterTileTexts {
           : l10n.charactersRecording;
     }
     if (model.character.vector.isEmpty) return l10n.charactersNoVoice;
-    return l10n.charactersVoiceKept(model.character.seconds.toStringAsFixed(1), _gender());
+    final voice = l10n.charactersVoiceKept(model.character.seconds.toStringAsFixed(1), _gender());
+    return model.character.lora ? 'LoRA · $voice' : voice;
   }
 
   /// What the card says about the recordings it was just built from: how

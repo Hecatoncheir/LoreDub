@@ -26,7 +26,10 @@ class ModelArtifact {
 /// a pair per language the game can be dubbed into. The voice converter is
 /// language-independent too: it only moves a timbre from one recording onto
 /// another.
-enum ModelKind { recognition, translation, speech, voiceConversion }
+enum ModelKind { recognition, translation, speech, voiceConversion, characterVoice }
+
+const gigaAmModelId = 'gigaam-v4-ctc';
+const omniVoiceModelId = 'omnivoice';
 
 /// Whether a voice reads as a man or a woman.
 ///
@@ -63,6 +66,7 @@ class ModelPackage {
   });
 
   final String id;
+  bool get isGigaAm => id == gigaAmModelId;
   final List<ModelArtifact> artifacts;
   final ModelKind kind;
 

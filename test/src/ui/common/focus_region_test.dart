@@ -1,10 +1,10 @@
 // Copyright (c) 2026 LoreDub contributors.
 // SPDX-License-Identifier: MIT
 
-import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lore_dub/src/ui/common/focus_region.dart';
+import 'package:material_ui/material_ui.dart';
 
 void main() {
   testWidgets('the keyboard reaches it, and the space bar acts on it', (tester) async {

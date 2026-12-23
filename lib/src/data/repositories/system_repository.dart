@@ -3,6 +3,8 @@
 
 import '../../domain/compute_device.dart';
 import '../../domain/game_process.dart';
+import '../../domain/ollama.dart';
+import '../services/ollama_service.dart';
 import '../../domain/monitor_layout.dart';
 import '../services/native_engine_service.dart';
 import '../services/python_discovery.dart';
@@ -25,6 +27,8 @@ class SystemRepository {
   /// settings offer to go back to.
   String get bundledPython => bundledPythonExecutablePath();
   final PythonDiscovery _pythonDiscovery;
+
+  Future<OllamaStatus> ollamaStatus() => checkOllama();
 
   Future<List<GameProcess>> listProcesses() => _engine.listProcesses();
 

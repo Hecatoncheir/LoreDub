@@ -2,11 +2,13 @@
 // SPDX-License-Identifier: MIT
 
 import 'dart:async';
+import 'dart:io';
 
 import '../../domain/character.dart';
 import '../../domain/pipeline_graph.dart';
 import '../services/character_service.dart';
 import '../services/native_engine_service.dart';
+import '../services/voice_adapter_service.dart';
 
 /// The cards the player recorded and named, and the packs they are filed
 /// in: one file for every game, because the player owns these.
@@ -21,8 +23,9 @@ import '../services/native_engine_service.dart';
 /// was measured from, and the files the cast is exported to and imported
 /// from. A session is handed [file] and reads the cast itself.
 class CastRepository {
-  CastRepository(this._engine, [CharacterService? service])
-    : _service = service ?? CharacterService();
+  CastRepository(this._engine, [CharacterService? service, VoiceAdapterService? adapters])
+    : _service = service ?? CharacterService(),
+      _adapters = adapters ?? VoiceAdapterService();
 
   /// Told of a substitution while it runs, so the next line is read anew.
   final NativeEngineService _engine;
@@ -73,18 +76,7 @@ class CastRepository {
   /// as well and the next line of this character is read anew.
   Future<void> voiceAs(String id, String? target) async {
     if (id == target) return;
-    await save(
-      CharacterLibrary(
-        characters: [
-          for (final character in cast)
-            if (character.id == id)
-              character.copyWith(voicedBy: target, clearVoicedBy: target == null)
-            else
-              character,
-        ],
-        packs: _library.packs,
-      ),
-    );
+    await _updateCard(id, (card) => card.copyWith(voicedBy: target, clearVoicedBy: target == null));
     await _engine.voiceCharacterAs(id, target);
   }
 
@@ -113,6 +105,48 @@ class CastRepository {
 
   Future<void> keepClip(String id, String source) => _service.keepClip(id, source);
 
+  final VoiceAdapterService _adapters;
+
+  Future<String> adapterFor(String id) => _service.adapterFor(id);
+  void cancelAdapter() => _adapters.cancel();
+
+  Future<void> chooseAdapter({
+    required String id,
+    required bool lora,
+    required String? weights,
+    required String? importFrom,
+    required String? transcript,
+    required int threads,
+    required void Function(String) progress,
+  }) async {
+    if (lora) {
+      final target = await adapterFor(id);
+      if (transcript != null || importFrom != null) {
+        if (weights == null) throw StateError('Установите OmniVoice');
+        await _adapters.prepare(
+          weights: weights,
+          target: target,
+          threads: threads,
+          clip: await clipFor(id),
+          importFrom: importFrom,
+          transcript: transcript ?? '',
+          progress: progress,
+        );
+      }
+      if (!await File(target).exists()) {
+        throw StateError('Сначала обучите адаптер или выберите файл .safetensors');
+      }
+    }
+    await _updateCard(id, (card) => card.copyWith(lora: lora));
+  }
+
+  Future<void> _updateCard(String id, Character Function(Character) change) => save(
+    CharacterLibrary(
+      characters: [for (final card in cast) card.id == id ? change(card) : card],
+      packs: _library.packs,
+    ),
+  );
+
   Future<void> removeClip(String id) => _service.removeClip(id);
 
   Future<void> exportTo(String destination, CharacterLibrary library) =>
@@ -134,5 +168,8 @@ class CastRepository {
     if (!_changes.isClosed) _changes.add(value);
   }
 
-  Future<void> dispose() => _changes.close();
+  Future<void> dispose() {
+    cancelAdapter();
+    return _changes.close();
+  }
 }

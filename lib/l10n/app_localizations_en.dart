@@ -13,6 +13,64 @@ class AppLocalizationsEn extends AppLocalizations {
   String get appTitle => 'LoreDub';
 
   @override
+  String get translatorTitle => 'English to Russian translation';
+
+  @override
+  String get translatorNote =>
+      'Selecting a translator sets Russian dubbing. Marian is bundled with the language pack. GigaChat 3.1 uses local Ollama, which chooses the device.';
+
+  @override
+  String get ollamaOffline =>
+      'Ollama is unavailable. Start it or open the installer page, then download GigaChat with the command below.';
+
+  @override
+  String get ollamaMissingModel =>
+      'Ollama is running. Run this command in a terminal to download GigaChat 3.1 (6.47 GB).';
+
+  @override
+  String get ollamaReady => 'Ollama is available. GigaChat 3.1 Q4_K_M is installed.';
+
+  @override
+  String get ollamaInstall => 'Install Ollama';
+
+  @override
+  String get ollamaRetry => 'Check again';
+
+  @override
+  String get gigaAmNote =>
+      'English speech → Russian dubbing. CTC INT8 on CPU. Selecting this model sets both languages.';
+
+  @override
+  String get omniVoiceNote =>
+      'Russian character voices with LoRA. Select and train an adapter in the character menu. The k2-fsa/OmniVoice weights are CC BY-NC for non-commercial use.';
+
+  @override
+  String get adapterNote =>
+      'Choose how to dub this character. Original voice mode will turn on. OpenVoice identifies the character in both modes. LoRA uses OmniVoice for synthesis.';
+
+  @override
+  String get adapterNeedsModel => 'Download OmniVoice in Models and select Russian dubbing.';
+
+  @override
+  String get adapterTrainingNote =>
+      'Use a clean English recording from the card, 1 to 30 seconds long. Enter its exact transcript. After 24 training steps the new adapter replaces the old one. Use recordings with the speaker’s permission.';
+
+  @override
+  String get trainAdapter => 'Train LoRA';
+
+  @override
+  String get useAdapter => 'Use saved LoRA';
+
+  @override
+  String get importAdapter => 'Choose .safetensors';
+
+  @override
+  String get adapterTranscript => 'English transcript';
+
+  @override
+  String get optionalModels => 'OPTIONAL MODELS';
+
+  @override
   String get navGroupDubbing => 'DUBBING';
 
   @override
@@ -1501,41 +1559,41 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String failureWorkerExited(int code, String detail) {
-    return 'The Marian/Vosk worker exited with code $code: $detail';
+    return 'The inference worker exited with code $code: $detail';
   }
 
   @override
   String failureWorkerExitedSilently(int code) {
-    return 'The Marian/Vosk worker exited with code $code without a word. Check the python.exe you picked: it needs torch, transformers and ctranslate2.';
+    return 'The inference worker exited with code $code without a word. Check the python.exe you picked: it needs torch, transformers and ctranslate2.';
   }
 
   @override
   String failureWorkerTimeout(String detail) {
-    return 'Marian/Vosk did not answer within 2 minutes. Last output: $detail';
+    return 'The inference worker did not answer within 2 minutes. Last output: $detail';
   }
 
   @override
   String get failureWorkerTimeoutSilent =>
-      'Marian/Vosk did not answer within 2 minutes, and printed nothing.';
+      'The inference worker did not answer within 2 minutes, and printed nothing.';
 
   @override
   String failureWorkerStartTimeout(String detail) {
-    return 'Marian/Vosk did not start within 5 minutes. Last output: $detail';
+    return 'The inference worker did not start within 5 minutes. Last output: $detail';
   }
 
   @override
   String get failureWorkerStartTimeoutSilent =>
-      'Marian/Vosk did not start within 5 minutes, and printed nothing.';
+      'The inference worker did not start within 5 minutes, and printed nothing.';
 
   @override
-  String get failureWorkerNotRunning => 'The Marian/Vosk worker is not running';
+  String get failureWorkerNotRunning => 'The inference worker is not running';
 
   @override
   String get failureAudioNotDecoded => 'Windows could not read any of those files as sound';
 
   @override
   String failureWorkerFailed(String detail) {
-    return 'Marian/Vosk: $detail';
+    return 'Processing: $detail';
   }
 
   @override

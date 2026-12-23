@@ -171,9 +171,13 @@ class NativeEngineService {
   Future<void> start(LiveSessionConfig config) => _startSession(config, (start) async {
     _playback.maxVoices = config.lines.overlapVoices ? overlappingVoices : 1;
     await _removeStaleAudio(start);
-    await _bringUpWorker(start, () => _load(config.worker, requiresWhisper: true));
+    await _bringUpWorker(
+      start,
+      () => _load(config.worker, requiresWhisper: config.worker.models.gigaAm == null),
+    );
     _reportWorkerUp(start, {
-      'translation': _inference.translationBackend,
+      if (config.worker.models.gigaAm != null) 'recognition': ComputeBackend.cpu,
+      if (!config.worker.models.gigaChat) 'translation': _inference.translationBackend,
       'speech': _inference.speechBackend,
       'voiceConversion': _inference.voiceConversionBackend,
     });
@@ -194,7 +198,7 @@ class NativeEngineService {
     await _removeStaleAudio(start);
     await _bringUpWorker(start, () => _load(config.worker));
     _reportWorkerUp(start, {
-      'translation': _inference.translationBackend,
+      if (!config.worker.models.gigaChat) 'translation': _inference.translationBackend,
       'speech': _inference.speechBackend,
     });
     // A capture directory only where the game is listened to as well:
@@ -296,8 +300,14 @@ class NativeEngineService {
     required String text,
     required String voice,
     List<double> timbre = const [],
+    String? adapter,
   }) async {
-    final wavePath = await _inference.previewVoice(text: text, voice: voice, timbre: timbre);
+    final wavePath = await _inference.previewVoice(
+      text: text,
+      voice: voice,
+      timbre: timbre,
+      adapter: adapter,
+    );
     try {
       await _playInIsolate(wavePath);
     } finally {

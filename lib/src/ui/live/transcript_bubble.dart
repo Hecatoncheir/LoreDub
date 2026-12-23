@@ -3,7 +3,7 @@
 
 import 'speak_again_button.dart';
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../domain/character.dart';
 import '../../domain/pipeline_state.dart';

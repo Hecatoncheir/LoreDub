@@ -1,11 +1,11 @@
 // Copyright (c) 2026 LoreDub contributors.
 // SPDX-License-Identifier: MIT
 
-import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:lore_dub/src/domain/ocr_region.dart';
 import 'package:lore_dub/src/domain/monitor_layout.dart';
+import 'package:lore_dub/src/domain/ocr_region.dart';
 import 'package:lore_dub/src/ui/screen_text/ocr_region_picker.dart';
+import 'package:material_ui/material_ui.dart';
 
 void main() {
   Future<Size> pictureOf(WidgetTester tester, {MonitorLayout? monitors}) async {

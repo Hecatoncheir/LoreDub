@@ -1,8 +1,8 @@
 // Copyright (c) 2026 LoreDub contributors.
 // SPDX-License-Identifier: MIT
 
-import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../../../l10n/app_localizations.dart';
 import '../../../domain/compute_device.dart';
@@ -52,22 +52,26 @@ class RecognitionNodeFields extends StatelessWidget {
             onChanged: facts.running ? null : (model) => _choose(context, model),
           ),
         ),
-        StageDevicePicker(
-          stage: ComputeStage.recognition,
-          facts: facts,
-          availability: availability,
-        ),
-        InspectorToggle(
-          label: l10n.roughRecognition,
-          value: settings.roughRecognition,
-          enabled: !facts.running,
-          onChanged: (value) => context.read<SettingsBloc>().add(
-            SettingsChanged(
-              settings.copyWith(roughRecognition: value),
+        if (settings.usesGigaAm)
+          InspectorNote(text: l10n.gigaAmNote)
+        else ...[
+          StageDevicePicker(
+            stage: ComputeStage.recognition,
+            facts: facts,
+            availability: availability,
+          ),
+          InspectorToggle(
+            label: l10n.roughRecognition,
+            value: settings.roughRecognition,
+            enabled: !facts.running,
+            onChanged: (value) => context.read<SettingsBloc>().add(
+              SettingsChanged(
+                settings.copyWith(roughRecognition: value),
+              ),
             ),
           ),
-        ),
-        InspectorNote(text: l10n.roughRecognitionNote),
+          InspectorNote(text: l10n.roughRecognitionNote),
+        ],
       ],
     );
   }

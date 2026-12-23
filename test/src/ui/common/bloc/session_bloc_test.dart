@@ -432,11 +432,11 @@ void main() {
 
       repository.push(const HotkeyPressed(HotkeyAction.frameOverlay));
       await settle();
-      expect(cubits.settings.settings.showFrameOverlay, isTrue);
+      expect(cubits.settingsRepository.settings.showFrameOverlay, isTrue);
 
       repository.push(const HotkeyPressed(HotkeyAction.frameOverlay));
       await settle();
-      expect(cubits.settings.settings.showFrameOverlay, isFalse);
+      expect(cubits.settingsRepository.settings.showFrameOverlay, isFalse);
       expect(repository.framesDrawn.last, isNull);
     });
   });
@@ -577,7 +577,7 @@ void main() {
       await settle();
 
       expect(
-        cubits.settings.settings.ocrRegion,
+        cubits.settingsRepository.settings.ocrRegion,
         const OcrRegion(left: 0.1, top: 0.7, right: 0.9, bottom: 0.95),
         reason: 'the picker shows where the reading moved, and the next session starts there',
       );
@@ -588,12 +588,12 @@ void main() {
       pipeline.add(const EngineFollowed());
       await settle();
       stage(waiting);
-      final before = cubits.settings.settings.ocrRegion;
+      final before = cubits.settingsRepository.settings.ocrRegion;
 
       repository.push(const SubtitleFrameMoved(null));
       await settle();
 
-      expect(cubits.settings.settings.ocrRegion, before);
+      expect(cubits.settingsRepository.settings.ocrRegion, before);
       expect(pipeline.state.frameMissed, isTrue);
     });
 

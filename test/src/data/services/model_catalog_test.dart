@@ -25,7 +25,7 @@ void main() {
       (model) => model.kind == ModelKind.recognition && !model.translatesSpeech,
     );
 
-    expect(transcribeOnly.map((model) => model.id), ['whisper-large-v3-turbo-q5']);
+    expect(transcribeOnly.map((model) => model.id), ['whisper-large-v3-turbo-q5', gigaAmModelId]);
   });
 
   test('dubs into Russian and English and nothing else', () {

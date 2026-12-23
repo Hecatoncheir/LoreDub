@@ -17,6 +17,7 @@ extension AppSettingsJson on AppSettings {
   Map<String, Object?> toJson() => {
     'captureRouted': captureRouted,
     'targetLanguage': targetLanguage,
+    'translator': translator.name,
     'originalVolume': originalVolume,
     'duckWhileSpeaking': duckWhileSpeaking,
     'hurryWhenQueued': hurryWhenQueued,
@@ -73,6 +74,7 @@ AppSettings appSettingsFromJson(
   return AppSettings(
     captureRouted: stored.flag('captureRouted', fresh.captureRouted),
     targetLanguage: targetLanguage,
+    translator: stored.named(Translator.values, 'translator', fresh.translator),
     originalVolume: stored.number('originalVolume', fresh.originalVolume),
     duckWhileSpeaking: stored.flag('duckWhileSpeaking', fresh.duckWhileSpeaking),
     hurryWhenQueued: stored.flag('hurryWhenQueued', fresh.hurryWhenQueued),

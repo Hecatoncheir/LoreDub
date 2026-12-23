@@ -1,8 +1,9 @@
 // Copyright (c) 2026 LoreDub contributors.
 // SPDX-License-Identifier: MIT
 
-import 'package:flutter/material.dart';
+import 'package:flutter/foundation.dart' show listEquals;
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../domain/compute_device.dart';
 import '../../domain/pipeline_graph.dart';
@@ -48,28 +49,14 @@ class PipelinePanel extends StatelessWidget {
       was.canRedo != now.canRedo ||
       was.refusal != now.refusal ||
       !identical(was.schemes, now.schemes) ||
-      !_sameDrawn(was.graph, now.graph);
+      !listEquals(_drawn(was.graph), _drawn(now.graph));
 
-  /// Whether the two graphs draw the same cards and the same packs, in the
-  /// same order: what the toolbar counts beside each name.
-  static bool _sameDrawn(PipelineGraph was, PipelineGraph now) {
-    String drawn(PipelineNode node) => node.characterId ?? node.packId ?? '';
-    final before = [
-      for (final node in was.nodes)
-        if (node.kind == PipelineNodeKind.character || node.kind == PipelineNodeKind.glossary)
-          drawn(node),
-    ];
-    final after = [
-      for (final node in now.nodes)
-        if (node.kind == PipelineNodeKind.character || node.kind == PipelineNodeKind.glossary)
-          drawn(node),
-    ];
-    if (before.length != after.length) return false;
-    for (var index = 0; index < after.length; index++) {
-      if (before[index] != after[index]) return false;
-    }
-    return true;
-  }
+  /// Панели важны состав и порядок карточек, их координаты меняются при каждом кадре.
+  static List<(String?, String?)> _drawn(PipelineGraph graph) => [
+    for (final node in graph.nodes)
+      if (node.kind == PipelineNodeKind.character || node.kind == PipelineNodeKind.glossary)
+        (node.characterId, node.packId),
+  ];
 
   Widget _build(
     BuildContext context, {

@@ -1,12 +1,13 @@
 // Copyright (c) 2026 LoreDub contributors.
 // SPDX-License-Identifier: MIT
 
-import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../../l10n/app_localizations.dart';
 import '../../data/repositories/system_repository.dart';
 import '../common/setting_card.dart';
+import '../common/dashboard_context.dart';
 import 'bloc/settings_bloc.dart';
 import 'python_actions.dart';
 import 'python_search_button.dart';
@@ -32,7 +33,7 @@ class _PythonCardState extends State<PythonCard> with AutomaticKeepAliveClientMi
   @override
   void initState() {
     super.initState();
-    final chosen = context.read<SettingsBloc>().settings.pythonExecutable;
+    final chosen = context.currentSettings.pythonExecutable;
     _path = TextEditingController(
       text: chosen.isEmpty ? context.read<SystemRepository>().bundledPython : chosen,
     );
@@ -52,7 +53,9 @@ class _PythonCardState extends State<PythonCard> with AutomaticKeepAliveClientMi
   void _save() {
     if (!(_form.currentState?.validate() ?? false)) return;
     final settings = context.read<SettingsBloc>();
-    settings.add(SettingsChanged(settings.settings.copyWith(pythonExecutable: _path.text.trim())));
+    settings.add(
+      SettingsChanged(context.currentSettings.copyWith(pythonExecutable: _path.text.trim())),
+    );
   }
 
   void _useBundled() {

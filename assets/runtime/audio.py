@@ -261,28 +261,31 @@ def speaker_cuts(converter, samples, rate):
         return []
     window = int(rate * SPLIT_WINDOW_SECONDS)
     hop = int(rate * SPLIT_HOP_SECONDS)
-    starts = list(range(0, max(1, len(samples) - window + 1), hop))
+    starts = range(0, len(samples) - window + 1, hop)
     if len(starts) < 2:
         return []
-    vectors = []
+    cuts = []
+    previous = None
+    last_cut = 0.0
     for start in starts:
         block = samples[start : start + window]
-        fingerprint = as_vector(converter.embed(block, rate))
-        norm = float(np.linalg.norm(fingerprint)) or 1.0
-        vectors.append(fingerprint / norm)
-    cuts = []
-    for index in range(1, len(vectors)):
-        if 1.0 - float(np.dot(vectors[index - 1], vectors[index])) < SPLIT_DISTANCE:
+        current = _unit_voice(converter, block, rate)
+        changed = previous is not None and 1.0 - float(np.dot(previous, current)) >= SPLIT_DISTANCE
+        previous = current
+        if not changed:
             continue
-        # The change happened somewhere in the overlap of the two windows.
-        boundary = (starts[index] + window // 2) / rate
+        boundary = (start + window // 2) / rate
         cut = quietest_moment(samples, rate, boundary)
-        if cut - (cuts[-1] if cuts else 0.0) < SPLIT_MIN_PIECE_SECONDS:
-            continue
-        if seconds - cut < SPLIT_MIN_PIECE_SECONDS:
-            continue
-        cuts.append(cut)
+        if min(cut - last_cut, seconds - cut) >= SPLIT_MIN_PIECE_SECONDS:
+            cuts.append(cut)
+            last_cut = cut
     return cuts
+
+
+def _unit_voice(converter, block, rate):
+    fingerprint = as_vector(converter.embed(block, rate))
+    norm = float(np.linalg.norm(fingerprint)) or 1.0
+    return fingerprint / norm
 
 
 def quietest_moment(samples, rate, around):

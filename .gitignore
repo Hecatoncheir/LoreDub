@@ -57,3 +57,6 @@ dist/
 
 # Python caches written by running the worker or its tests
 __pycache__/
+
+# FVM Version Cache
+.fvm/

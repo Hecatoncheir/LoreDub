@@ -2,17 +2,16 @@
 // SPDX-License-Identifier: MIT
 
 import 'package:flutter/gestures.dart';
-import 'package:flutter/material.dart';
 import 'package:flutter/semantics.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:lore_dub/l10n/app_localizations.dart';
-import 'package:lore_dub/src/data/repositories/settings_repository.dart';
-import 'package:lore_dub/src/data/repositories/session_repository.dart';
 import 'package:lore_dub/src/data/repositories/model_repository.dart';
 import 'package:lore_dub/src/data/repositories/runtime_repository.dart';
+import 'package:lore_dub/src/data/repositories/session_repository.dart';
+import 'package:lore_dub/src/data/repositories/settings_repository.dart';
 import 'package:lore_dub/src/data/repositories/update_repository.dart';
 import 'package:lore_dub/src/data/services/model_catalog.dart';
 import 'package:lore_dub/src/data/services/model_storage_service.dart';
@@ -24,16 +23,17 @@ import 'package:lore_dub/src/domain/app_settings.dart';
 import 'package:lore_dub/src/domain/glossary.dart';
 import 'package:lore_dub/src/domain/model_package.dart';
 import 'package:lore_dub/src/domain/pipeline_graph.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../../support/staged_dashboard.dart';
 
 import 'package:lore_dub/src/ui/graph/bloc/pipeline_graph_bloc.dart';
-import 'package:lore_dub/src/ui/shell/bloc/navigation_cubit.dart';
-import 'package:lore_dub/src/ui/shell/dashboard_scaffold.dart';
 import 'package:lore_dub/src/ui/graph/canvas/dot_field_painter.dart';
 import 'package:lore_dub/src/ui/graph/canvas/node_metrics.dart';
 import 'package:lore_dub/src/ui/graph/canvas/pipeline_canvas.dart';
 import 'package:lore_dub/src/ui/graph/inspector/pipeline_inspector.dart';
+import 'package:lore_dub/src/ui/shell/bloc/navigation_cubit.dart';
+import 'package:lore_dub/src/ui/shell/dashboard_scaffold.dart';
 import 'package:lore_dub/src/ui/theme.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -141,6 +141,35 @@ void main() {
       ..sort((a, b) => (a.center - title).distance.compareTo((b.center - title).distance));
     return boxes.first.center;
   }
+
+  testWidgets('перетаскивает GigaChat и переключает перевод линией с выхода Whisper', (
+    tester,
+  ) async {
+    final cubits = await pumpGraph(tester, const Size(1500, 950));
+    final card = find.text('GigaChat 3.1');
+    final before = cubits.graph.state.graph.node(PipelineNodeIds.gigaChat)!.position;
+    await tester.drag(card, const Offset(20, 45), kind: PointerDeviceKind.mouse);
+    await tester.pumpAndSettle();
+    expect(cubits.graph.state.graph.node(PipelineNodeIds.gigaChat)!.position, isNot(before));
+    final title = tester.getCenter(find.text('Whisper'));
+    final sockets = ports(tester).where((b) => b.center.dx > title.dx).toList()
+      ..sort((a, b) => (a.center - title).distance.compareTo((b.center - title).distance));
+    final gesture = await tester.startGesture(sockets.first.center, kind: PointerDeviceKind.mouse);
+    await gesture.moveBy(const Offset(9, 0));
+    await tester.pump();
+    await gesture.moveTo(tester.getCenter(card.first));
+    await tester.pump();
+    await gesture.up();
+    await tester.pumpAndSettle();
+    expect(cubits.settingsRepository.settings.usesGigaChat, isTrue);
+    expect(find.text('Установить Ollama'), findsOneWidget);
+    expect(find.textContaining('ollama pull'), findsOneWidget);
+    await tester.ensureVisible(find.byKey(const ValueKey('translator-marian')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('translator-marian')));
+    await tester.pumpAndSettle();
+    expect(cubits.settingsRepository.settings.usesGigaChat, isFalse);
+  });
 
   testWidgets('draws a line away rather than snapping it off', (tester) async {
     final cubits = await pumpGraph(tester, const Size(1500, 950));
@@ -328,7 +357,7 @@ void main() {
     );
 
     // What a card says is another matter: a change to it is drawn.
-    expect(find.text('НЕ ПОДКЛЮЧЕНО'), findsNothing);
+    expect(find.text('НЕ ПОДКЛЮЧЕНО'), findsOneWidget);
     cubits.graph.add(PipelineLinkCut(routeOf(cubits)));
     await tester.pump();
     await tester.pump();
@@ -448,7 +477,7 @@ void main() {
     const titles = {
       'Оригинальный поток': PipelineNodeIds.source,
       'Whisper': PipelineNodeIds.recognition,
-      'Перевод': PipelineNodeIds.translation,
+      'Marian': PipelineNodeIds.translation,
       'Реплики': PipelineNodeIds.voice,
       'Сведение': PipelineNodeIds.mix,
       'Поток': PipelineNodeIds.output,
@@ -469,7 +498,7 @@ void main() {
   testWidgets('keeps a dragged node under the pointer', (tester) async {
     final cubits = await pumpGraph(tester, const Size(1500, 950));
     final zoom = cubits.graph.state.layout.view.zoom;
-    final card = find.text('Перевод');
+    final card = find.text('Marian');
 
     final gesture = await tester.startGesture(
       tester.getCenter(card.first),

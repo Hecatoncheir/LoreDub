@@ -98,3 +98,19 @@ final class _CastChanged extends VoiceCaptureEvent {
 final class _TakeTicked extends VoiceCaptureEvent {
   const _TakeTicked();
 }
+
+final class CharacterVoiceChosen extends VoiceCaptureEvent {
+  const CharacterVoiceChosen(this.id, {required this.lora, this.transcript, this.importFrom});
+
+  final String id;
+  final bool lora;
+  final String? transcript;
+  final String? importFrom;
+
+  @override
+  List<Object?> get props => [id, lora, transcript, importFrom];
+}
+
+final class AdapterCancelled extends VoiceCaptureEvent {
+  const AdapterCancelled();
+}

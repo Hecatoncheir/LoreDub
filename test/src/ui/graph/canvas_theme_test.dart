@@ -1,13 +1,12 @@
 // Copyright (c) 2026 LoreDub contributors.
 // SPDX-License-Identifier: MIT
 
-import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lore_dub/l10n/app_localizations.dart';
 import 'package:lore_dub/src/domain/app_settings.dart';
-import 'package:lore_dub/src/domain/pipeline_graph.dart';
 import 'package:lore_dub/src/domain/compute_device.dart';
 import 'package:lore_dub/src/domain/model_selection.dart';
+import 'package:lore_dub/src/domain/pipeline_graph.dart';
 import 'package:lore_dub/src/ui/graph/canvas/link_cut_badge.dart';
 import 'package:lore_dub/src/ui/graph/canvas/node_card.dart';
 import 'package:lore_dub/src/ui/graph/canvas/node_inputs.dart';
@@ -17,6 +16,7 @@ import 'package:lore_dub/src/ui/graph/canvas/node_layer_cache.dart';
 import 'package:lore_dub/src/ui/graph/canvas/pipeline_facts.dart';
 import 'package:lore_dub/src/ui/graph/node_faces.dart';
 import 'package:lore_dub/src/ui/theme.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// The canvas keeps what it drew: a badge whose line has not moved comes
 /// back as the same widget on the next frame. That is what makes a drag of

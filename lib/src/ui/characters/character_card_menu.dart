@@ -1,7 +1,7 @@
 // Copyright (c) 2026 LoreDub contributors.
 // SPDX-License-Identifier: MIT
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../../l10n/app_localizations.dart';
 import '../../domain/character.dart';
@@ -20,11 +20,13 @@ class CharacterCardMenu extends StatelessWidget {
     required this.onExport,
     required this.onDelete,
     this.packs = const [],
+    this.onVoice,
     this.onFileInPack,
   });
 
   final String characterId;
   final VoidCallback? onExport;
+  final VoidCallback? onVoice;
   final VoidCallback onDelete;
 
   /// Every pack on the shelf.
@@ -39,6 +41,8 @@ class CharacterCardMenu extends StatelessWidget {
 
   void _chosen(String choice) {
     switch (choice) {
+      case 'voice':
+        onVoice?.call();
       case _export:
         onExport?.call();
       case _delete:
@@ -66,6 +70,11 @@ class CharacterCardMenu extends StatelessWidget {
       ),
       onSelected: _chosen,
       itemBuilder: (context) => [
+        PopupMenuItem(
+          value: 'voice',
+          enabled: onVoice != null,
+          child: const Text('OpenVoice / LoRA'),
+        ),
         PopupMenuItem(
           value: _export,
           enabled: onExport != null,

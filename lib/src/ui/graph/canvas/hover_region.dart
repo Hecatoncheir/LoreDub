@@ -1,7 +1,7 @@
 // Copyright (c) 2026 LoreDub contributors.
 // SPDX-License-Identifier: MIT
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// The pointer resting on something, for the widget under it to answer with.
 /// A card lifts a little under the pointer, which says it can be taken hold
