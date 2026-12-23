@@ -1,5 +1,9 @@
 // SPDX-License-Identifier: MIT
 
+// Тестовая шина D-Bus использует RawSocket.readMessage, недоступный в Windows.
+@TestOn('linux')
+library;
+
 import 'dart:async';
 
 import 'package:dbus/dbus.dart';

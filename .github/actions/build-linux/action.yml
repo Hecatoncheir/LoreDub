@@ -21,7 +21,10 @@ runs:
     - shell: bash
       run: flutter analyze --fatal-infos
     - shell: bash
-      run: flutter test --no-pub
+      run: flutter test --no-pub --coverage
+    - name: Проверить покрытие, включая тесты D-Bus
+      shell: bash
+      run: dart run tool/coverage.dart
     - name: Сравнить экраны с эталонами
       shell: bash
       run: flutter test --no-pub test/screenshots.dart

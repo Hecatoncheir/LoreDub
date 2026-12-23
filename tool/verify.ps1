@@ -4,8 +4,8 @@
 # The steps of .github/workflows/windows.yml, in its order, on this machine.
 #
 # While GitHub refuses to start the workflow, this is what stands between a
-# push and main: run it before pushing, and the ratchets, the goldens, the
-# coverage and the native tests are checked as the runner would have. Every
+# push and main: run it before pushing, and the ratchets and
+# the native tests are checked as the runner would have. Every
 # program goes through Invoke-Native, so the first step that fails ends the
 # run with its exit code instead of letting the next one pass for it.
 #
@@ -55,8 +55,8 @@ Step "ffigen" { dart run tool/ffigen.dart }
 Step "gen-l10n" { flutter gen-l10n }
 Step "generated code is committed as generated" { git diff --exit-code -- lib/src/native lib/l10n }
 Step "analyze" { flutter analyze --fatal-infos }
-Step "test" { flutter test --coverage }
-Step "coverage of the data layer and the domain does not fall" { dart run tool/coverage.dart }
+# Полное покрытие, включая D-Bus, проверяется в build-linux.
+Step "test" { flutter test }
 Step "the worker's pieces" {
   # Without numpy the sound tests are skipped rather than failed, which is
   # how they went unrun; the pin is the runtime's.

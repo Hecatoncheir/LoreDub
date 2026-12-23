@@ -36,9 +36,8 @@ jobs:
       - name: Generated code is committed as generated
         run: git diff --exit-code -- lib/src/native lib/l10n
       - run: flutter analyze --fatal-infos
-      - run: flutter test --coverage
-      - name: Coverage of the data layer and the domain does not fall
-        run: dart run tool/coverage.dart
+      # Полное покрытие проверяем в Linux, где доступна тестовая шина D-Bus.
+      - run: flutter test
       - name: The worker's pieces, on the runner's own Python
         shell: pwsh
         run: |
