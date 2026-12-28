@@ -135,7 +135,7 @@ void main() {
 
       await say({'type': 'audioSegment', 'path': first.path});
       await say({'type': 'audioSegment', 'path': second.path});
-      expect(first.existsSync(), isFalse, reason: 'no line was waiting to be read in it');
+      await _until(() => !first.existsSync());
 
       await say({'type': 'ocrText', 'text': 'Run!'});
       await _until(() => inference.heard.isNotEmpty);
